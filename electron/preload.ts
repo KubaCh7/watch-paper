@@ -13,6 +13,7 @@ const api: StudioApi = {
   exportZip: (req) => ipcRenderer.invoke('export:zip', req),
   share: (path) => ipcRenderer.invoke('export:share', path),
   revealInFolder: (path) => ipcRenderer.invoke('export:reveal', path),
+  setTheme: (pref) => ipcRenderer.send('theme:set', pref),
   onMenu: (cb) => {
     const listener = (_: unknown, cmd: MenuCommand) => cb(cmd);
     ipcRenderer.on('menu', listener);

@@ -13,11 +13,11 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
-  identity: null # unsigned for now, see README
+  identity: '-' # ad-hoc signature: no Apple Developer ID yet (see README); needed for Apple Silicon to launch it
   icon: build/icon.png
   hardenedRuntime: false
 dmg:
-  artifactName: ${productName}-${version}-${arch}.dmg
+  artifactName: Watch-Wallpaper-Studio-mac-${arch}.dmg
 win:
   icon: build/icon.png
   target:
@@ -26,5 +26,5 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  artifactName: ${productName}-Setup-${version}.exe
+  artifactName: Watch-Wallpaper-Studio-Windows-Setup.exe
 publish: null

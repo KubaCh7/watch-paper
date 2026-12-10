@@ -1,7 +1,11 @@
 import type { LibraryFile } from './library';
 
+export type ThemePref = 'system' | 'light' | 'dark';
+export const THEME_PREFS: readonly ThemePref[] = ['system', 'light', 'dark'];
+
 export type MenuCommand =
-  | 'undo' | 'redo' | 'export' | 'export-zip' | 'shuffle' | 'import' | 'new' | 'howto';
+  | 'undo' | 'redo' | 'export' | 'export-zip' | 'shuffle' | 'import' | 'new' | 'howto'
+  | 'theme-system' | 'theme-light' | 'theme-dark';
 
 export interface ExportRequest {
   defaultName: string;
@@ -37,4 +41,6 @@ export interface StudioApi {
   share(path: string): Promise<void>;
   revealInFolder(path: string): Promise<void>;
   onMenu(cb: (cmd: MenuCommand) => void): () => void;
+  /** Tell the window (title bar, native dialogs, menu) which appearance to use. */
+  setTheme(pref: ThemePref): void;
 }

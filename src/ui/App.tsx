@@ -4,7 +4,9 @@ import { api, isMac, modKey } from '../api';
 import { getRenderer, rendererError } from '../render/renderer';
 import { useStore, type SaveStatus } from '../store';
 import { HowTo } from './HowTo';
-import { ExportIcon, FolderIcon, HelpIcon, ImageIcon, LibraryIcon, RedoIcon, ShareIcon, ShuffleIcon, UndoIcon, CloseIcon } from './icons';
+import { ExportIcon, FolderIcon, HelpIcon, ImageIcon, LibraryIcon, MoonIcon, RedoIcon, ShareIcon, ShuffleIcon, SunIcon, SystemIcon, UndoIcon, CloseIcon } from './icons';
+import { setThemePref, useTheme } from '../theme';
+import type { ThemePref } from '../../shared/ipc';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
 import { Preview } from './Preview';
@@ -60,6 +62,7 @@ export function App() {
         if (cmd === 'import') h.importImage();
         if (cmd === 'new') h.newWallpaper();
         if (cmd === 'howto') setHowTo((s) => ({ open: true, path: s.path }));
+        if (cmd.startsWith('theme-')) setThemePref(cmd.slice(6) as ThemePref);
       }),
     [],
   );
@@ -161,6 +164,7 @@ export function App() {
             <RedoIcon />
           </button>
           <span className="divider" aria-hidden="true" />
+          <ThemeButton />
           {!narrow && (
             <button type="button" className="icon-btn" aria-label="How to set it on your watch" title="How to set it on your watch" onClick={() => setHowTo((s) => ({ open: true, path: s.path }))}>
               <HelpIcon />
@@ -230,5 +234,25 @@ export function App() {
 
       <HowTo open={howTo.open} exportedPath={howTo.path} onClose={() => setHowTo((s) => ({ ...s, open: false }))} />
     </div>
+  );
+}
+
+const THEME_NEXT: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
+const THEME_TEXT: Record<ThemePref, string> = { system: 'Appearance: match system', light: 'Appearance: light', dark: 'Appearance: dark' };
+
+/** Cycles match system, light, dark. The icon shows the current choice. */
+function ThemeButton() {
+  const { pref } = useTheme();
+  const Icon = pref === 'system' ? SystemIcon : pref === 'light' ? SunIcon : MoonIcon;
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={`${THEME_TEXT[pref]}. Switch to ${THEME_NEXT[pref] === 'system' ? 'match system' : THEME_NEXT[pref]}`}
+      title={THEME_TEXT[pref]}
+      onClick={() => setThemePref(THEME_NEXT[pref])}
+    >
+      <Icon />
+    </button>
   );
 }

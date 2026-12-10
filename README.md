@@ -8,6 +8,24 @@ Everything runs offline: no backend, no account, no hosting.
 short guide ("Set it as your watch face"); the last step happens on the iPhone in Photos (Share, Create Watch Face,
 Photos Watch Face).
 
+## Download
+
+| System | Installer |
+| --- | --- |
+| macOS, Apple Silicon (M1 and newer) | [Watch-Wallpaper-Studio-mac-arm64.dmg](https://github.com/KubaCh7/watch-paper/releases/latest/download/Watch-Wallpaper-Studio-mac-arm64.dmg) |
+| macOS, Intel | [Watch-Wallpaper-Studio-mac-x64.dmg](https://github.com/KubaCh7/watch-paper/releases/latest/download/Watch-Wallpaper-Studio-mac-x64.dmg) |
+| Windows 10 / 11, 64-bit | [Watch-Wallpaper-Studio-Windows-Setup.exe](https://github.com/KubaCh7/watch-paper/releases/latest/download/Watch-Wallpaper-Studio-Windows-Setup.exe) |
+
+All versions: [Releases](https://github.com/KubaCh7/watch-paper/releases). The builds are not signed by Apple or
+Microsoft yet, so the first launch shows a warning; see [First launch](#first-launch).
+
+### First launch
+
+- **macOS**: drag the app from the .dmg into Applications and open it. macOS says it cannot check the app: open
+  System Settings, Privacy & Security, scroll down and click **Open Anyway**. If it says the app is damaged instead,
+  run `xattr -cr "/Applications/Watch Wallpaper Studio.app"` once in Terminal.
+- **Windows**: SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
+
 ## Features
 
 - 12 procedural patterns (Aurora, Dunes, Orbit, Eclipse, Contour, Prism, Abstraction, Silk, Bloom, Facets, Ripples,
@@ -22,6 +40,7 @@ Photos Watch Face).
   colour and warmth; shading depth, direction and gloss.
 - Finish: grain, paper texture, sharpness, matte fade, colour wash, a light leak from any side, vignette and an OLED
   black edge.
+- Light and dark appearance, or match the system (button in the top bar, or View, Appearance).
 - Import your own photo; it gets the same overlay, light and finish.
 - 1:1 preview inside a watch case with a mock face, safe-zone outlines, and a strip that shows the same wallpaper on
   every watch size.
@@ -106,6 +125,15 @@ GitHub Actions (`.github/workflows/build.yml`) runs typecheck and tests on Ubunt
 `windows-latest` it builds, runs the WebGL smoke test against the real app, packages, and uploads the `.dmg` and
 `.exe` as workflow artifacts.
 
+To publish a release, bump `version` in `package.json`, then push a tag with the same version:
+
+```bash
+git tag v0.1.1 && git push origin v0.1.1
+```
+
+The workflow's `release` job attaches both `.dmg` files and the `.exe` to a GitHub release for that tag, so the
+download links above always point at the newest one.
+
 ## Architecture
 
 ```
@@ -135,10 +163,11 @@ remote desktop. "Unsafe" refers to running untrusted web content on it; this app
 
 ## Signing and notarization (not done yet)
 
-Builds are unsigned. That works for testing but users will see warnings:
+The Mac app carries only an ad-hoc signature (`identity: '-'`, enough for Apple Silicon to run it) and the Windows
+installer is unsigned. That works, but users see warnings:
 
-- **macOS**: Gatekeeper blocks unsigned apps downloaded from the internet. Testers can right-click the app, choose
-  Open, then Open again (or System Settings, Privacy & Security, Open Anyway).
+- **macOS**: Gatekeeper blocks apps without a Developer ID that were downloaded from the internet. Users click Open
+  Anyway in System Settings, Privacy & Security.
 - **Windows**: SmartScreen shows "Windows protected your PC". Testers click More info, then Run anyway.
 
 To ship properly:
@@ -148,7 +177,7 @@ To ship properly:
 1. Join the Apple Developer Program (99 USD a year).
 2. Create a **Developer ID Application** certificate, export it as a `.p12` with a password.
 3. Create an app-specific password for your Apple ID (appleid.apple.com), and note your Team ID.
-4. In `electron-builder.yml`, under `mac`, remove `identity: null`, set `hardenedRuntime: true`, and add
+4. In `electron-builder.yml`, under `mac`, remove `identity: '-'`, set `hardenedRuntime: true`, and add
    `notarize: true`. Add an `entitlements.mac.plist` with `com.apple.security.cs.allow-jit` (V8 needs it under
    the hardened runtime) and point `entitlements` and `entitlementsInherit` at it.
 5. In GitHub, add secrets and pass them as env vars to the macOS job:

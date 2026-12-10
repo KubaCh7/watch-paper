@@ -56,6 +56,7 @@ function browserApi(): StudioApi {
     share: async () => {},
     revealInFolder: async () => {},
     onMenu: (_cb: (cmd: MenuCommand) => void) => () => {},
+    setTheme: () => {},
   };
 }
 

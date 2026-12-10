@@ -72,3 +72,12 @@ export const FlipHIcon = (p: SVGProps<SVGSVGElement>) => (
 export const FlipVIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M2 8h12" strokeDasharray="1.5 2" /><path d="M4.5 5.5 11.5 2v3.5z" /><path d="M4.5 10.5 11.5 14v-3.5z" /></svg>
 );
+export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="8" cy="8" r="2.8" /><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9" /></svg>
+);
+export const MoonIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z" /></svg>
+);
+export const SystemIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="2" y="2.5" width="12" height="8.5" rx="1.5" /><path d="M6 14h4M8 11v3" /></svg>
+);

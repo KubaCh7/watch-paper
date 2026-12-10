@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, ShareMenu, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell, ShareMenu, type MenuItemConstructorOptions } from 'electron';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { normalizeLibrary, type LibraryFile } from '../shared/library';
-import type { ExportRequest, ExportResult, ImportedImage, MenuCommand, ZipRequest } from '../shared/ipc';
+import { THEME_PREFS, type ExportRequest, type ExportResult, type ImportedImage, type MenuCommand, type ThemePref, type ZipRequest } from '../shared/ipc';
 
 const isMac = process.platform === 'darwin';
 const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -23,6 +23,29 @@ let win: BrowserWindow | null = null;
 let lastExportDir: string | null = null;
 
 const libraryPath = () => path.join(app.getPath('userData'), 'library.json');
+const prefsPath = () => path.join(app.getPath('userData'), 'prefs.json');
+
+// Appearance. The renderer owns the choice (localStorage); main mirrors it so the window
+// opens in the right colours and the title bar, menus and dialogs match.
+const GROUND = { light: '#f9fbfc', dark: '#0f1113' };
+async function loadThemePref(): Promise<ThemePref> {
+  try {
+    const t = JSON.parse(await fs.readFile(prefsPath(), 'utf8')).theme;
+    return THEME_PREFS.includes(t) ? t : 'system';
+  } catch {
+    return 'system';
+  }
+}
+function applyTheme(pref: ThemePref) {
+  nativeTheme.themeSource = pref;
+  win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? GROUND.dark : GROUND.light);
+}
+ipcMain.on('theme:set', (_e, pref: unknown) => {
+  if (typeof pref !== 'string' || !THEME_PREFS.includes(pref as ThemePref) || nativeTheme.themeSource === pref) return;
+  applyTheme(pref as ThemePref);
+  buildMenu();
+  writeAtomic(prefsPath(), JSON.stringify({ theme: pref })).catch(() => {});
+});
 const imagesDir = () => path.join(app.getPath('userData'), 'images');
 
 async function writeAtomic(file: string, data: string | Uint8Array) {
@@ -76,6 +99,16 @@ function buildMenu() {
         { role: 'zoomOut' },
         { type: 'separator' },
         { role: 'togglefullscreen' },
+        { type: 'separator' },
+        {
+          label: 'Appearance',
+          submenu: (['system', 'light', 'dark'] as const).map((t) => ({
+            label: t === 'system' ? 'Match system' : t === 'light' ? 'Light' : 'Dark',
+            type: 'radio' as const,
+            checked: nativeTheme.themeSource === t,
+            click: () => send(`theme-${t}`),
+          })),
+        },
       ],
     },
     { role: 'windowMenu' },
@@ -94,7 +127,7 @@ function createWindow() {
     minWidth: 720,
     minHeight: 560,
     show: !smokeTest && !shotArg,
-    backgroundColor: '#f9fbfc',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? GROUND.dark : GROUND.light,
     title: 'Watch Wallpaper Studio',
     ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 15 } } : {}),
     webPreferences: {
@@ -272,7 +305,8 @@ ipcMain.handle('export:reveal', async (_e, filePath: unknown) => {
   if (typeof filePath === 'string') shell.showItemInFolder(filePath);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  nativeTheme.themeSource = await loadThemePref();
   buildMenu();
   createWindow();
   app.on('activate', () => {
