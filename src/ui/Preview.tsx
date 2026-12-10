@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type KeyboardEvent, type WheelEvent } from 'react';
 import { DEVICES, getDevice, type Device } from '../../shared/devices';
 import { STYLE_NAMES, type OverlayId, type WallpaperState } from '../../shared/state';
-import { rendererError } from '../render/renderer';
+import { rendererError, WebGLUnavailableError } from '../render/renderer';
 import { onPending } from '../render/scheduler';
 import { useStore } from '../store';
 import { Switch } from './controls';
@@ -208,8 +208,16 @@ export function Preview({ compact = false }: { compact?: boolean }) {
       <div className="stage" ref={stageRef}>
         {err ? (
           <div className="error-box" role="alert">
-            <strong>WebGL is not available.</strong> The wallpaper engine needs WebGL 2. Update your graphics driver, or turn on hardware
-            acceleration, then restart the app.
+            {err instanceof WebGLUnavailableError ? (
+              <>
+                <strong>WebGL is not available.</strong> The wallpaper engine needs WebGL 2. Update your graphics driver, or turn on
+                hardware acceleration, then restart the app.
+              </>
+            ) : (
+              <>
+                <strong>The wallpaper engine failed to start.</strong> <span className="mono">{err.message.slice(0, 200)}</span>
+              </>
+            )}
           </div>
         ) : (
           zoom > 0 && <Watch state={state} device={device} zoom={zoom} showFace={showFace} showZones={showZones} />

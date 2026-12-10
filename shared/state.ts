@@ -22,13 +22,13 @@ export type PaletteId = (typeof PALETTE_IDS)[number];
 
 /** Five stops, darkest first. The darkest stop is what calm zones fall back to. */
 export const PALETTES: Record<PaletteId, { name: string; stops: string[] }> = {
-  ultraviolet: { name: 'Ultraviolet', stops: ['#05030f', '#1d0f4a', '#4b23a8', '#c24fd8', '#ffd2f4'] },
-  graphite: { name: 'Graphite', stops: ['#050607', '#191c20', '#3b4148', '#7c858f', '#dfe4e8'] },
-  glacier: { name: 'Glacier', stops: ['#020a12', '#06304a', '#0f6f8f', '#59c3d6', '#e6fbff'] },
-  desert: { name: 'Desert', stops: ['#0d0704', '#3d1d0e', '#9a4c22', '#e39b5b', '#fde7c4'] },
-  moss: { name: 'Moss', stops: ['#030805', '#10291a', '#2e5f33', '#86a85a', '#e9f2c8'] },
-  ember: { name: 'Ember', stops: ['#0a0202', '#3a0806', '#9c1c0c', '#f0641c', '#ffd88a'] },
-  mono: { name: 'Mono', stops: ['#000000', '#1f1f1f', '#555555', '#a8a8a8', '#ffffff'] },
+  ultraviolet: { name: 'Ultraviolet', stops: ['#120a33', '#3a1785', '#8a34d6', '#e45fc8', '#8fe3f5'] },
+  graphite: { name: 'Graphite', stops: ['#0c0e11', '#2a2f36', '#5d656f', '#aab2bb', '#f0f2f5'] },
+  glacier: { name: 'Glacier', stops: ['#0a2240', '#1e5f8c', '#6cb2da', '#c2e7f6', '#f7fcff'] },
+  desert: { name: 'Desert', stops: ['#24140d', '#5a3420', '#9a6a4b', '#d8b393', '#f6e9db'] },
+  moss: { name: 'Moss', stops: ['#0b1d13', '#1e4a2b', '#4d8a45', '#9dc97a', '#e6f3cc'] },
+  ember: { name: 'Ember', stops: ['#260909', '#6b1a17', '#b8432c', '#ee8b5f', '#ffdcbc'] },
+  mono: { name: 'Mono', stops: ['#050505', '#2b2b2b', '#646464', '#b0b0b0', '#f5f5f5'] },
 };
 
 export const OVERLAY_IDS = ['time-top', 'time-bottom', 'corners', 'minimal'] as const;
@@ -78,14 +78,14 @@ export const DEFAULT_STATE: WallpaperState = {
   v: 1,
   name: 'Untitled wallpaper',
   source: 'procedural',
-  style: 'aurora',
+  style: 'abstraction',
   seed: 42,
   imageId: null,
   palette: 'glacier',
   customColors: ['#0b1d2a', '#2f8f9d', '#f2e9d8'],
   layout: { scale: 1, offsetX: 0, offsetY: 0, rotation: 0, overlay: 'time-top' },
   light: { angle: 135, strength: 0.5, contrast: 0.5, gloss: 0.3 },
-  finish: { grain: 0.15, vignette: 0.35, oled: 0.6, sharpness: 0.5 },
+  finish: { grain: 0.08, vignette: 0.2, oled: 0.3, sharpness: 0.6 },
   device: '46',
   format: 'png',
   exportScale: 2,
@@ -202,7 +202,7 @@ export function shuffleState(s: WallpaperState, random: () => number = Math.rand
     seed: 1 + Math.floor(random() * 99),
     palette: pick(PALETTE_IDS),
     layout: { ...s.layout, scale: r(0.8, 1.6), offsetX: r(-0.3, 0.3), offsetY: r(-0.3, 0.3), rotation: Math.round(r(-45, 45, 0)) },
-    light: { angle: Math.round(r(0, 360, 0)), strength: r(0.2, 0.8), contrast: r(0.35, 0.75), gloss: r(0, 0.7) },
-    finish: { grain: r(0, 0.35), vignette: r(0.1, 0.6), oled: r(0.3, 0.9), sharpness: r(0.3, 0.8) },
+    light: { angle: Math.round(r(0, 360, 0)), strength: r(0.3, 0.8), contrast: r(0.4, 0.7), gloss: r(0.1, 0.7) },
+    finish: { grain: r(0, 0.2), vignette: r(0, 0.4), oled: r(0.1, 0.6), sharpness: r(0.4, 0.9) },
   });
 }

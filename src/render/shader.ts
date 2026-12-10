@@ -73,37 +73,221 @@ float fbm(vec2 p) {
 float h1(float i) { return hash12(vec2(i * 7.13 + uSeed * 1.7, uSeed * 3.1 + i)); }
 
 float softW() { return mix(0.22, 0.012, uSharp); }
+mat2 rot(float a) { float c = cos(a); float s = sin(a); return mat2(c, s, -s, c); }
+float bevelW() { return mix(0.014, 0.0025, uSharp); }
+// Background tone: a soft diagonal wash, never flat black.
+float wash(vec2 p) { return 0.16 + 0.1 * (0.5 + 0.5 * dot(normalize(vec2(0.4, 1.0)), p) * 0.6); }
 
-// ---------- styles: each returns a height in 0..1 ----------
-float aurora(vec2 p) {
-  // Curtains: a wavy lower edge, light fading upwards, fine vertical rays.
-  // Low-frequency warp with slope < 1 so x never folds back on itself (that made a seam).
-  float x = p.x + 0.35 * (noise(vec2(p.x * 0.7, p.y * 0.3) + S) - 0.5);
-  float f = 0.0;
-  for (int i = 0; i < 2; i++) {
+// ---------- styles: each returns a tone/height in 0..1 ----------
+
+// A stack of sheets with wavy edges. Each sheet covers everything above its edge, is
+// brighter where its edge curls, and casts a soft shadow onto the sheet beneath.
+float sheets(vec2 p, float n, float spacing, float amp, float freq, float drift, float lo, float hi, float curl) {
+  float bw = bevelW();
+  float t = lo * 0.75;
+  float y0 = -spacing * (n - 1.0) * 0.5;
+  for (int i = 0; i < 10; i++) {
     float fi = float(i);
-    float centre = -0.5 + fi * 0.5 + 0.6 * (fbm(vec2(x * 0.9 + fi * 3.1, 1.7 + fi) + S.yx) - 0.5);
-    float dy = p.y - centre;
-    float edge = mix(14.0, 30.0, uSharp);
-    float body = exp(-max(-dy, 0.0) * edge) * exp(-max(dy, 0.0) * (2.0 + fi));
-    float rays = fbm(vec2(x * 16.0 + fi * 7.0, p.y * 0.35) + S);
-    rays = pow(rays, 1.6) * 1.9;
-    float folds = 0.55 + 0.45 * sin(x * 4.0 + fi * 2.0 + 5.0 * fbm(vec2(x * 1.6, fi) + S));
-    f += body * (0.2 + 0.8 * rays) * folds * (1.0 - fi * 0.45);
+    if (fi >= n) break;
+    float ph = h1(fi + 11.0) * 0.5 + fi * drift;
+    float yi = y0 + fi * spacing
+      + amp * sin(freq * p.x + S.x + ph)
+      + amp * 0.4 * sin(freq * 2.13 * p.x + S.y - ph * 1.7);
+    float d = p.y - yi;
+    float on = smoothstep(-bw, bw, d);
+    float lvl = mix(lo, hi, fi / max(n - 1.0, 1.0));
+    float st = lvl + curl * exp(-max(d, 0.0) * 10.0) - 0.07 * smoothstep(0.0, spacing * 2.5, d);
+    float sh = exp(-max(-d, 0.0) * mix(9.0, 20.0, uSharp)) * (1.0 - on);
+    t *= 1.0 - 0.5 * sh;
+    t = mix(t, st, on);
   }
-  return clamp(0.05 + f * 1.05, 0.0, 1.0);
+  return clamp(t, 0.0, 1.0);
+}
+
+float abstraction(vec2 p) {
+  p = rot(-0.6 + (h1(1.0) - 0.5) * 0.9) * p;
+  return sheets(p, 6.0, 0.34, 0.3, 1.3, 0.22, 0.22, 0.95, 0.14);
+}
+
+float dunes(vec2 p) {
+  p = rot(-0.35 + (h1(1.0) - 0.5) * 0.5) * p;
+  return sheets(p, 9.0, 0.23, 0.11, 2.3, 0.55, 0.18, 0.88, 0.2);
 }
 
 float silk(vec2 p) {
-  vec2 q = vec2(fbm(p * 0.6 + S), fbm(p * 0.6 + S + 5.2)) - 0.5;
-  float a = h1(5.0) * 3.14;
-  vec2 dir = vec2(cos(a), sin(a));
-  float d = dot(p, dir);
-  float v = 0.65 * sin(d * 6.0 + q.x * 6.0 + 2.0 * sin(dot(p, vec2(-dir.y, dir.x)) * 1.7)) + 0.35 * sin(d * 10.0 + q.y * 5.0 + 1.3);
-  float folds = 0.5 + 0.5 * v;
-  folds = smoothstep(0.0, 1.0, folds);
-  folds = pow(folds, mix(0.8, 1.7, uSharp));
-  return clamp(0.1 + 0.88 * folds, 0.0, 1.0);
+  p = rot(-0.4 + (h1(5.0) - 0.5) * 0.7) * p;
+  float y = p.y + 0.2 * sin(p.x * 1.1 + S.x) + 0.07 * sin(p.x * 2.6 + S.y);
+  float band = y / 0.36;
+  float id = floor(band);
+  float f = fract(band);
+  float lvl = 0.32 + 0.5 * (0.5 + 0.5 * sin(id * 1.25 + S.x));
+  float sheen = pow(sin(3.14159 * f), mix(1.2, 2.6, uSharp));
+  float crease = smoothstep(0.0, mix(0.09, 0.025, uSharp), f) * smoothstep(0.0, 0.05, 1.0 - f);
+  float t = lvl * (0.55 + 0.45 * sheen) + 0.22 * pow(sheen, 14.0);
+  return clamp(t * mix(0.5, 1.0, crease), 0.0, 1.0);
+}
+
+float aurora(vec2 p) {
+  p = rot(0.3 + (h1(1.0) - 0.5) * 0.6) * p;
+  float t = wash(p);
+  float bw = bevelW() * 2.0;
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    float yi = -0.95 + fi * 0.42 + 0.26 * sin(p.x * (1.1 + 0.25 * fi) + S.x + fi * 1.7) + 0.08 * sin(p.x * 2.9 - fi + S.y);
+    float d = p.y - yi;
+    float ribbon = smoothstep(-bw, bw, d) * exp(-max(d, 0.0) * mix(2.2, 3.5, uSharp));
+    float lvl = 0.38 + 0.13 * fi;
+    t = mix(t, lvl + 0.18 * exp(-max(d, 0.0) * 8.0), ribbon * 0.85);
+  }
+  return clamp(t, 0.0, 1.0);
+}
+
+float ringLines(float k, float width) {
+  float fw = fwidth(k);
+  float dist = 0.5 - abs(fract(k) - 0.5);
+  return 1.0 - smoothstep(width - fw, width + fw, dist);
+}
+
+float orbit(vec2 p) {
+  vec2 c = vec2((h1(1.0) - 0.5) * 1.1, (h1(2.0) - 0.5) * 1.1);
+  float R = 0.34 + 0.2 * h1(3.0);
+  vec2 q = p - c;
+  float r = length(q);
+  float t = wash(p) + 0.18 * exp(-r * 1.3);
+  float gap = 0.05 + 0.025 * h1(4.0);
+  float k = (r - R) / gap;
+  if (k > 0.0) t += ringLines(k, mix(0.12, 0.05, uSharp)) * 0.32 * exp(-k * 0.12);
+  float aa = fwidth(r) * 1.5;
+  float inside = 1.0 - smoothstep(R - aa, R + aa, r);
+  vec3 n = vec3(q / R, sqrt(max(0.0, 1.0 - dot(q, q) / (R * R))));
+  vec3 L = normalize(vec3(cos(uLightAngle), sin(uLightAngle), 0.8));
+  float disc = 0.5 + 0.45 * max(dot(n, L), 0.0) + 0.08 * n.z;
+  return clamp(mix(t, disc, inside), 0.0, 1.0);
+}
+
+float eclipse(vec2 p) {
+  vec2 c = vec2((h1(1.0) - 0.5) * 0.5, (h1(2.0) - 0.5) * 0.7);
+  float R = 0.42 + 0.15 * h1(3.0);
+  vec2 q = p - c;
+  float r = length(q);
+  vec3 L = normalize(vec3(cos(uLightAngle), sin(uLightAngle), 0.35));
+  float halo = exp(-max(r - R, 0.0) * mix(4.0, 8.0, uSharp));
+  vec2 Ld = normalize(L.xy + 1e-4);
+  float lit = 0.5 + 0.5 * dot(normalize(q + 1e-4), Ld);
+  float t = wash(p) + 0.32 * halo * (0.35 + 0.65 * lit);
+  float aa = fwidth(r) * 1.5;
+  float inside = 1.0 - smoothstep(R - aa, R + aa, r);
+  vec3 n = vec3(q / R, sqrt(max(0.0, 1.0 - dot(q, q) / (R * R))));
+  float diff = max(dot(n, L), 0.0);
+  float rim = pow(1.0 - n.z, 3.0) * (0.3 + 0.7 * lit);
+  float sphere = 0.1 + 0.6 * pow(diff, 1.4) + 0.35 * rim;
+  return clamp(mix(t, sphere, inside), 0.0, 1.0);
+}
+
+float contour(vec2 p) {
+  float h = fbm(p * 0.9 + S) * 0.7 + fbm(p * 0.35 - S) * 0.4;
+  float line = ringLines(h * 16.0, mix(0.07, 0.035, uSharp));
+  return clamp(0.18 + 0.5 * h + line * 0.24, 0.0, 1.0);
+}
+
+float prism(vec2 p) {
+  float ang = h1(1.0) * 6.2831;
+  vec2 c = vec2((h1(3.0) - 0.5) * 0.5, (h1(4.0) - 0.5) * 0.6);
+  vec2 q0 = rot(ang) * (p - c);
+  float R = 0.55 + 0.2 * h1(2.0);
+  // Equilateral triangle SDF (Inigo Quilez, MIT).
+  const float k = 1.7320508;
+  vec2 q = q0;
+  q.x = abs(q.x) - R;
+  q.y = q.y + R / k;
+  if (q.x + k * q.y > 0.0) q = vec2(q.x - k * q.y, -k * q.x - q.y) / 2.0;
+  q.x -= clamp(q.x, -2.0 * R, 0.0);
+  float sd = -length(q) * sign(q.y);
+  // Beam: bands of light leaving the prism on one side.
+  vec2 b = rot(0.4) * q0;
+  float beam = smoothstep(0.0, 0.05, b.x) * (1.0 - smoothstep(0.1, 0.55, abs(b.y - b.x * 0.35)));
+  float bands = floor(clamp((b.y - b.x * 0.35 + 0.55) / 1.1, 0.0, 0.999) * 6.0) / 5.0;
+  float t = wash(p) + 0.15 * exp(-max(sd, 0.0) * 2.5);
+  t = mix(t, 0.35 + 0.55 * bands, beam * 0.8);
+  // Faces from the centroid, each lit differently.
+  float a = atan(q0.y, q0.x);
+  float face = floor((a + 3.14159 + 0.5236) / 2.0944);
+  vec2 fn = vec2(cos(face * 2.0944 + ang), sin(face * 2.0944 + ang));
+  float lvl = 0.55 + 0.3 * dot(fn, vec2(cos(uLightAngle), sin(uLightAngle)));
+  float st = lvl + 0.12 * (length(q0) / R) + 0.15 * exp(-abs(sd) * 60.0);
+  float aa = fwidth(sd) * 1.5;
+  float inside = 1.0 - smoothstep(-aa, aa, sd);
+  return clamp(mix(t, st, inside), 0.0, 1.0);
+}
+
+float bloom(vec2 p) {
+  vec2 c = vec2((h1(1.0) - 0.5) * 0.5, (h1(2.0) - 0.5) * 0.6 - 0.15);
+  vec2 q = rot(h1(3.0) * 6.2831) * (p - c);
+  float r = length(q);
+  float a = atan(q.y, q.x);
+  float n = 6.0 + floor(h1(4.0) * 4.0);
+  float seg = 6.2831 / n;
+  float bw = bevelW();
+  float t = wash(p) + 0.1 * exp(-r);
+  for (int k = 0; k < 4; k++) {
+    float fk = float(k);
+    float R = 1.45 - fk * 0.28;
+    float off = fk * 0.5 * seg + r * 0.3 * (h1(5.0) - 0.5);
+    float ap = mod(a + off, seg) - seg * 0.5;
+    float x = r * cos(ap);
+    float y = r * sin(ap);
+    float hw = R * (0.2 + 0.18 * 6.0 / n) * pow(max(sin(3.14159 * clamp(x / R, 0.0, 1.0)), 0.0), 0.8);
+    float d = (hw - abs(y)) * step(0.0, x);
+    float on = smoothstep(-bw, bw, d) * step(0.0, x);
+    float lvl = 0.3 + fk * 0.17;
+    float st = lvl + 0.28 * (x / R) - 0.12 * abs(y) / max(hw, 1e-3) + 0.06 * (1.0 - smoothstep(0.0, 0.02, abs(y)));
+    float sh = exp(-max(-d, 0.0) * 14.0) * (1.0 - on) * step(0.0, x);
+    t *= 1.0 - 0.45 * sh;
+    t = mix(t, st, on);
+  }
+  return clamp(t + 0.25 * exp(-r * 14.0), 0.0, 1.0);
+}
+
+float facets(vec2 p) {
+  vec2 c = vec2((h1(1.0) - 0.5) * 0.4, (h1(2.0) - 0.5) * 0.6 - 0.1);
+  vec2 q = p - c;
+  float r = length(q);
+  float a = atan(q.y, q.x);
+  float n = 5.0 + floor(h1(4.0) * 3.0);
+  float seg = 6.2831 / n;
+  float rotOff = h1(3.0) * seg;
+  float apS = mod(a - rotOff, seg) - seg * 0.5;
+  float side = apS >= 0.0 ? 1.0 : -1.0;
+  float ap = abs(apS);
+  vec2 w = r * vec2(cos(ap), sin(ap));
+  float R = 0.95 + 0.3 * h1(5.0);
+  vec2 tip = vec2(R, 0.0);
+  vec2 val = R * 0.4 * vec2(cos(seg * 0.5), sin(seg * 0.5));
+  vec2 e = val - tip;
+  vec2 nrm = normalize(vec2(-e.y, e.x));
+  float dIn = dot(w - tip, nrm) * sign(dot(-tip, nrm));
+  float aa = fwidth(dIn) * 1.5;
+  float inside = smoothstep(-aa, aa, dIn);
+  float spikeA = a - apS;
+  vec2 fn = vec2(cos(spikeA + side * 1.5708), sin(spikeA + side * 1.5708));
+  float lvl = 0.52 + 0.33 * dot(fn, vec2(cos(uLightAngle), sin(uLightAngle)));
+  lvl += (r > R * 0.5 ? 0.06 : -0.04);
+  float seam = 1.0 - smoothstep(0.0, mix(0.012, 0.004, uSharp), w.y);
+  float st = lvl + 0.1 * seam + 0.1 * (r / R);
+  float t = wash(p) + 0.18 * exp(-max(dIn * -1.0, 0.0) * 3.0);
+  return clamp(mix(t, st, inside), 0.0, 1.0);
+}
+
+float ripples(vec2 p) {
+  float w = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    vec2 s = (vec2(h1(fi * 2.0 + 5.0), h1(fi * 2.0 + 6.0)) - 0.5) * vec2(2.4, 3.0);
+    float d = length(p - s);
+    w += sin(d * (6.0 + 3.0 * h1(fi + 70.0)) - fi) / (1.0 + d * 0.8);
+  }
+  float line = ringLines(w * 2.2, mix(0.08, 0.04, uSharp));
+  return clamp(wash(p) + 0.18 * (0.5 + 0.3 * w) + 0.32 * line, 0.0, 1.0);
 }
 
 float starLayer(vec2 p, float density, float thresh, float size) {
@@ -115,174 +299,44 @@ float starLayer(vec2 p, float density, float thresh, float size) {
       vec2 cid = id + vec2(float(x), float(y));
       float h = hash12(cid + S * 13.0);
       if (h < thresh) continue;
-      vec2 pos = cid + hash22(cid + S);
-      float d = length(g - pos);
+      vec2 pos = cid + 0.15 + 0.7 * hash22(cid + S);
+      vec2 v = g - pos;
+      float d = length(v);
       float mag = (h - thresh) / (1.0 - thresh);
-      float r = size * (0.4 + mag);
-      float core = smoothstep(r, r * mix(0.2, 0.85, uSharp), d);
-      float halo = exp(-d * mix(7.0, 14.0, uSharp)) * 0.35 * mag;
-      best = max(best, core * (0.55 + 0.45 * mag) + halo);
+      float core = exp(-d * d / (size * size * (0.3 + mag)));
+      best = max(best, core * (0.4 + 0.6 * mag));
     }
   }
   return best;
 }
-float starlight(vec2 p) {
-  float neb = fbm(p * 1.4 + S) * fbm(p * 2.8 - S.yx);
-  float band = exp(-pow((p.x * 0.6 + p.y * 0.8 - (h1(3.0) - 0.5)) * 1.8, 2.0));
-  float n = neb * (0.35 + 0.65 * band);
-  float s = starLayer(p, 14.0, 0.86, 0.16) + starLayer(p + 3.7, 34.0, 0.8, 0.13) * 0.75 + starLayer(p - 1.3, 70.0, 0.85, 0.12) * 0.45;
-  return clamp(0.03 + n * 1.1 + s, 0.0, 1.0);
-}
-
-float dunes(vec2 p) {
-  float h = p.y * 4.5 + fbm(p * vec2(1.3, 2.4) + S) * 2.6 + sin(p.x * 1.7 + S.x) * 0.5;
-  float t = fract(h * 0.5);
-  float crest = mix(0.7, 0.92, uSharp);
-  float ridge = t < crest ? t / crest : (1.0 - t) / (1.0 - crest);
-  ridge = pow(clamp(ridge, 0.0, 1.0), mix(0.8, 1.6, uSharp));
-  float depth = smoothstep(1.2, -1.0, p.y);
-  return clamp(0.1 + ridge * (0.45 + 0.4 * depth), 0.0, 1.0);
-}
-
-float orbit(vec2 p) {
-  vec2 c = (vec2(h1(1.0), h1(2.0)) - 0.5) * 0.5;
-  float d = length(p - c);
-  float glow = exp(-d * 3.5) * 0.55;
-  float sw = softW() * 0.08 + 0.003;
-  float lines = 0.0;
-  float f = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float fi = float(i);
-    float rr = 0.18 + fi * 0.17 + (h1(fi + 10.0) - 0.5) * 0.05;
-    lines += (1.0 - smoothstep(0.0, sw, abs(d - rr))) * 0.22;
-    float a = h1(fi + 20.0) * 6.2831;
-    vec2 pp = c + rr * vec2(cos(a), sin(a));
-    float pr = 0.025 + 0.05 * h1(fi + 30.0);
-    float dp = length(p - pp);
-    f = max(f, (1.0 - smoothstep(pr * 0.85, pr, dp)) * (0.6 + 0.4 * h1(fi + 40.0)));
-  }
-  float sun = 1.0 - smoothstep(0.08, 0.1, d);
-  return clamp(0.05 + glow + lines + f + sun, 0.0, 1.0);
-}
-
-float eclipse(vec2 p) {
-  vec2 c = vec2((h1(1.0) - 0.5) * 0.3, 0.05 + (h1(2.0) - 0.5) * 0.3);
-  float R = 0.32 + h1(3.0) * 0.12;
-  vec2 q = p - c;
-  float d = length(q);
-  float a = atan(q.y, q.x);
-  float rays = fbm(vec2(a * 3.0, d * 1.5) + S);
-  float corona = exp(-max(d - R, 0.0) * mix(4.0, 9.0, uSharp)) * (0.45 + 0.7 * rays);
-  float ring = exp(-abs(d - R) * mix(25.0, 120.0, uSharp));
-  float inside = 1.0 - smoothstep(R - 0.004, R, d);
-  float f = mix(corona * 0.85 + ring * 0.6, 0.015, inside);
-  return clamp(0.03 + f, 0.0, 1.0);
-}
-
-float contour(vec2 p) {
-  float h = fbm(p * 1.2 + S) * 0.75 + fbm(p * 0.4 - S) * 0.35;
-  float k = h * 14.0;
-  float fw = fwidth(k);
-  float dist = 0.5 - abs(fract(k) - 0.5); // 0 on a contour line
-  // Width in pattern units so preview, thumbnails and the 2x export match; fwidth only anti-aliases.
-  float w = mix(0.07, 0.035, uSharp);
-  float line = 1.0 - smoothstep(w - fw * 0.75, w + fw * 0.75, dist);
-  return clamp(h * 0.55 + line * 0.45, 0.0, 1.0);
-}
-
-float prism(vec2 p) {
-  float a1 = h1(1.0) * 3.14;
-  float a2 = a1 + 1.0 + h1(2.0);
-  vec2 d1 = vec2(cos(a1), sin(a1));
-  vec2 d2 = vec2(cos(a2), sin(a2));
-  float v = 0.5 + 0.5 * sin(dot(p, d1) * 5.0 + 1.6 * sin(dot(p, d2) * 3.0 + S.x));
-  float steps = 7.0;
-  float edge = fract(v * steps);
-  float sw = softW();
-  float smoothStep = (floor(v * steps) + smoothstep(1.0 - sw, 1.0, edge)) / (steps - 1.0);
-  float beam = exp(-pow(dot(p, vec2(-d1.y, d1.x)) * 1.6, 2.0));
-  return clamp(mix(v, smoothStep, 0.5 + 0.5 * uSharp) * (0.45 + 0.6 * beam), 0.0, 1.0);
-}
-
-float abstraction(vec2 p) {
-  float f = 0.08;
-  float sw = softW() * 0.25 + 0.004;
-  for (int i = 0; i < 6; i++) {
-    float fi = float(i);
-    vec2 c = (vec2(h1(fi * 3.0), h1(fi * 3.0 + 1.0)) - 0.5) * vec2(1.6, 2.0);
-    float r = 0.18 + h1(fi * 3.0 + 2.0) * 0.45;
-    float lvl = 0.2 + 0.8 * h1(fi + 50.0);
-    float shape;
-    if (h1(fi + 60.0) > 0.55) {
-      vec2 q = abs(p - c) - vec2(r, r * 0.6);
-      float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r * 0.25;
-      shape = 1.0 - smoothstep(-sw, sw, sd);
-    } else {
-      shape = 1.0 - smoothstep(r - sw, r + sw, length(p - c));
-    }
-    f = mix(f, lvl, shape);
-  }
-  return f;
-}
-
-float bloom(vec2 p) {
-  vec2 c = vec2((h1(1.0) - 0.5) * 0.4, (h1(2.0) - 0.5) * 0.5);
-  vec2 q = p - c;
-  float r = length(q);
-  float a = atan(q.y, q.x);
-  float n = 5.0 + floor(h1(3.0) * 4.0);
-  float f = 0.05;
-  float sw = softW() * 0.2 + 0.004;
-  for (int k = 0; k < 4; k++) {
-    float fk = float(k);
-    float R = 0.95 - fk * 0.2;
-    float pet = 0.5 + 0.5 * cos(a * n + fk * 0.5 + r * 2.0 * (h1(4.0) - 0.5));
-    float edge = R * (0.55 + 0.45 * pow(pet, 0.7));
-    float lvl = 0.25 + fk * 0.22;
-    float inside = 1.0 - smoothstep(edge - sw, edge + sw, r);
-    float vein = 0.85 + 0.15 * cos(a * n * 2.0 + fk);
-    f = mix(f, lvl * vein * (0.75 + 0.25 * (1.0 - r / R)), inside);
-  }
-  f = max(f, exp(-r * 18.0));
-  return clamp(f, 0.0, 1.0);
-}
-
-float facets(vec2 p) {
-  vec2 g = p * 3.0;
+float sparkles(vec2 p, float density, float thresh) {
+  vec2 g = p * density;
   vec2 id = floor(g);
-  vec2 f = fract(g);
-  float d1 = 9.0;
-  float d2 = 9.0;
-  vec2 best = vec2(0.0);
+  float sum = 0.0;
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
-      vec2 o = vec2(float(x), float(y));
-      vec2 pt = o + hash22(id + o + S);
-      float d = length(f - pt);
-      if (d < d1) { d2 = d1; d1 = d; best = id + o; } else if (d < d2) { d2 = d; }
+      vec2 cid = id + vec2(float(x), float(y));
+      float h = hash12(cid + S * 7.0 + 3.1);
+      if (h < thresh) continue;
+      vec2 v = g - (cid + 0.2 + 0.6 * hash22(cid - S));
+      float mag = (h - thresh) / (1.0 - thresh);
+      float sharp = mix(25.0, 60.0, uSharp);
+      float cross = exp(-abs(v.x) * sharp) * exp(-abs(v.y) * 5.0) + exp(-abs(v.y) * sharp) * exp(-abs(v.x) * 5.0);
+      float core = exp(-length(v) * 22.0);
+      float halo = exp(-length(v) * 6.0) * 0.3;
+      sum += (core + 0.55 * cross + halo) * (0.4 + 0.6 * mag);
     }
   }
-  float h = hash12(best + S * 3.0);
-  vec2 nrm = hash22(best * 1.7 + S) - 0.5;
-  vec2 L = vec2(cos(uLightAngle), sin(uLightAngle));
-  float shade = dot(normalize(nrm + 0.0001), L) * 0.25;
-  float edge = smoothstep(0.0, softW() * 0.3 + 0.01, d2 - d1);
-  float base = 0.15 + 0.6 * h * (0.6 + 0.4 * fbm(best * 0.3 + S)) + shade;
-  return clamp(base * mix(0.4, 1.0, edge), 0.0, 1.0);
+  return sum;
 }
-
-float ripples(vec2 p) {
-  float w = 0.0;
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i);
-    vec2 s = (vec2(h1(fi * 2.0 + 5.0), h1(fi * 2.0 + 6.0)) - 0.5) * vec2(1.6, 2.0);
-    float d = length(p - s);
-    w += cos(d * (18.0 + 10.0 * h1(fi + 70.0)) - fi) / (1.0 + d * 2.5);
-  }
-  float v = 0.5 + 0.22 * w;
-  float k = mix(1.0, 4.0, uSharp);
-  v = clamp(0.5 + (v - 0.5) * k, 0.0, 1.0);
-  return clamp(0.08 + v * 0.85, 0.0, 1.0);
+float starlight(vec2 p) {
+  vec2 gc = vec2((h1(1.0) - 0.5) * 1.4, (h1(2.0) - 0.5) * 1.2);
+  float glow = exp(-length(p - gc) * 1.1);
+  float neb = fbm(p * 1.1 + S);
+  float t = 0.12 + 0.3 * glow + 0.14 * neb * (0.4 + glow);
+  t += starLayer(p, 22.0, 0.8, 0.09) * 0.55 + starLayer(p + 2.3, 48.0, 0.86, 0.08) * 0.35;
+  t += sparkles(p, 3.2, 0.62) * 0.55;
+  return clamp(t, 0.0, 1.0);
 }
 
 vec2 toPattern(vec2 uv) {
@@ -334,14 +388,14 @@ vec3 ramp(float t) {
 
 float ellipse(vec2 uv, vec2 c, vec2 r) {
   vec2 d = (uv - c) / r;
-  return 1.0 - smoothstep(0.55, 1.0, length(d));
+  return 1.0 - smoothstep(0.15, 1.0, length(d));
 }
 
 // Quiet, darker zones under the time and complications. uv: x right, y down.
 float calmMask(vec2 uv) {
   int o = int(uOverlay + 0.5);
-  if (o == 0) return max(ellipse(uv, vec2(0.5, 0.2), vec2(0.55, 0.2)), ellipse(uv, vec2(0.5, 0.06), vec2(0.4, 0.08)));
-  if (o == 1) return max(ellipse(uv, vec2(0.5, 0.8), vec2(0.55, 0.2)), ellipse(uv, vec2(0.5, 0.94), vec2(0.4, 0.08)));
+  if (o == 0) return max(ellipse(uv, vec2(0.5, 0.18), vec2(0.75, 0.3)), ellipse(uv, vec2(0.5, 0.04), vec2(0.6, 0.12)));
+  if (o == 1) return max(ellipse(uv, vec2(0.5, 0.82), vec2(0.75, 0.3)), ellipse(uv, vec2(0.5, 0.96), vec2(0.6, 0.12)));
   if (o == 2) {
     float m = ellipse(uv, vec2(0.5, 0.2), vec2(0.45, 0.16));
     m = max(m, ellipse(uv, vec2(0.12, 0.08), vec2(0.2, 0.12)));
@@ -365,7 +419,7 @@ void main() {
   float hy = field(p + vec2(0.0, e));
 
   float k = pow(3.0, (uContrast - 0.5) * 2.0);
-  float calm = calmMask(uvd) * 0.8;
+  float calm = calmMask(uvd);
 
   vec3 col;
   if (uUseImage > 0.5) {
@@ -373,13 +427,16 @@ void main() {
     col = clamp((col - 0.5) * k + 0.5, 0.0, 1.0);
   } else {
     float t = clamp((h - 0.5) * k + 0.5, 0.0, 1.0);
-    t = mix(t, t * 0.45, calm);
+    // Calm zones move down the palette (keeps the hue) instead of greying the colour.
+    t = mix(t, 0.04 + t * 0.28, calm * 0.92);
     col = ramp(t);
   }
 
   // Light: bump normal from the height field.
   vec2 grad = vec2(hx - h, hy - h) / e;
-  vec3 n = normalize(vec3(-grad * 0.06, 1.0));
+  vec2 tilt = grad * 0.06;
+  tilt /= 1.0 + length(tilt); // steep bevels tilt at most 45 degrees, no black outlines
+  vec3 n = normalize(vec3(-tilt, 1.0));
   vec3 L = normalize(vec3(cos(uLightAngle), sin(uLightAngle), 0.9));
   float diff = dot(n, L);
   float shade = mix(1.0, 0.45 + 0.75 * diff, uLight);
@@ -388,7 +445,7 @@ void main() {
   col = col * shade + spec * 0.55 * mix(uStops[3], vec3(1.0), 0.5);
 
   // Calm zones: darker and flatter.
-  col = mix(col, col * 0.32, calm * 0.8);
+  col = mix(col, col * 0.85, calm * 0.5);
 
   // Vignette.
   float v = length((uv - 0.5) * vec2(1.0, 0.9)) * 1.4;
