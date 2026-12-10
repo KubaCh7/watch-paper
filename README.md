@@ -2,7 +2,7 @@
 
 A desktop app (macOS and Windows) that generates wallpapers for the **Photos** face on Apple Watch.
 You design on your computer, export a PNG, send it to your iPhone with AirDrop and make it a watch face in Photos.
-Everything runs offline: no backend, no account, no hosting.
+Everything you make stays on your device; an optional account lets you publish wallpapers to the community gallery.
 
 **What it cannot do:** Apple gives no way for an app to install a watch face. The app ends with the exported file and a
 short guide ("Set it as your watch face"); the last step happens on the iPhone in Photos (Share, Create Watch Face,
@@ -197,7 +197,32 @@ electron-builder then signs, submits to Apple's notary service and staples the t
    the service's credentials as GitHub secrets.
 3. SmartScreen reputation builds up over downloads; an EV certificate skips most of that wait.
 
+## Community (accounts and publishing)
+
+With an account you can publish wallpapers to **Gallery, From users**, delete your own again, and like other
+people's. It runs on [Supabase](https://supabase.com) (free plan is enough). Only the settings of a wallpaper are
+stored, never an image, and photos cannot be published. Without the two variables below the app builds fully
+offline and the community parts are hidden.
+
+Setup, once:
+
+1. Create a project on supabase.com.
+2. SQL Editor, New query: paste `supabase/schema.sql` and run it. It creates the tables, the like counts and the
+   row-level security that lets people change only their own wallpapers.
+3. Authentication, URL Configuration: set Site URL to `https://watch-paper.vercel.app` (the confirmation e-mail
+   links there).
+4. Project Settings, API: copy the Project URL and the `anon` public key into `.env.production`:
+
+```bash
+VITE_SUPABASE_URL=https://<project>.supabase.co
+VITE_SUPABASE_ANON_KEY=<anon public key>
+```
+
+The anon key is public by design (it ships inside every web page); what protects the data is the row-level security
+from step 2. Never put the `service_role` key here.
+
 ## Privacy
 
-No network requests, no telemetry. Designs, imported photos and the library stay in the app's user-data folder
-(`~/Library/Application Support/Watch Wallpaper Studio` on macOS, `%APPDATA%\Watch Wallpaper Studio` on Windows).
+No telemetry. Without an account the app makes no network requests at all. Designs, imported photos and the library stay in the app's user-data folder
+(`~/Library/Application Support/Watch Wallpaper Studio` on macOS, `%APPDATA%\Watch Wallpaper Studio` on Windows). Signing in talks to the Supabase project above; what you publish
+(name, username, settings) and your likes are stored there.

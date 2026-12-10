@@ -6,6 +6,7 @@ import { useStore, type SaveStatus } from '../store';
 import { HowTo } from './HowTo';
 import { ExportIcon, FolderIcon, HelpIcon, ImageIcon, LibraryIcon, MoonIcon, RedoIcon, ShareIcon, ShuffleIcon, SunIcon, SystemIcon, UndoIcon, CloseIcon } from './icons';
 import { setThemePref, useTheme } from '../theme';
+import { AccountButton, AuthDialog } from './Account';
 import type { ThemePref } from '../../shared/ipc';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
@@ -165,6 +166,7 @@ export function App() {
           </button>
           <span className="divider" aria-hidden="true" />
           <ThemeButton />
+          <AccountButton compact={narrow} />
           {!narrow && (
             <button type="button" className="icon-btn" aria-label="How to set it on your watch" title="How to set it on your watch" onClick={() => setHowTo((s) => ({ open: true, path: s.path }))}>
               <HelpIcon />
@@ -232,6 +234,7 @@ export function App() {
         </div>
       )}
 
+      <AuthDialog />
       <HowTo open={howTo.open} exportedPath={howTo.path} onClose={() => setHowTo((s) => ({ ...s, open: false }))} />
     </div>
   );

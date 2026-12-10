@@ -84,3 +84,9 @@ export const SystemIcon = (p: SVGProps<SVGSVGElement>) => (
 export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M8 2.5v8" /><path d="m4.8 7.5 3.2 3.2 3.2-3.2" /><path d="M3 13.5h10" /></svg>
 );
+export const UserIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="8" cy="5.5" r="2.8" /><path d="M2.8 14c.6-2.8 2.7-4.3 5.2-4.3s4.6 1.5 5.2 4.3" /></svg>
+);
+export const PublishIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M8 10.5V2.5" /><path d="m5 5.5 3-3 3 3" /><path d="M2.5 9.5v2a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2" /></svg>
+);

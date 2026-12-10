@@ -9,6 +9,7 @@ import { useStore } from '../store';
 import { ColorField, IconButton, Section, Segmented, Slider, Switch } from './controls';
 import { ArchiveIcon, ChevronLeft, ChevronRight, CloseIcon, FlipHIcon, FlipVIcon, PlusIcon, ResetIcon } from './icons';
 import { WallpaperCanvas } from './WallpaperCanvas';
+import { PublishButton } from './Account';
 
 const TABS = ['Style', 'Color', 'Layout', 'Light', 'Finish'] as const;
 type Tab = (typeof TABS)[number];
@@ -464,6 +465,7 @@ function ExportPanel({ onExportZip, busy }: { onExportZip: () => void; busy: boo
       <button type="button" className="btn btn-secondary btn-block" onClick={onExportZip} disabled={busy}>
         <ArchiveIcon /> All sizes as ZIP
       </button>
+      <PublishButton />
     </div>
   );
 }

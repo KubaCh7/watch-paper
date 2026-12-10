@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { askSignIn, cloudEnabled, listPublished, myLikes, onFeedChanged, setLike, unpublish, useAccount, type Published } from '../cloud';
 import { getDevice } from '../../shared/devices';
 import { PRESETS, type Preset } from '../../shared/presets';
 import { PALETTES, STYLE_NAMES, type WallpaperState } from '../../shared/state';
 import { useStore } from '../store';
-import { Segmented } from './controls';
+import { Segmented, Switch } from './controls';
 import { DownloadIcon, HeartIcon, PlusIcon, TrashIcon } from './icons';
 import { WallpaperCanvas } from './WallpaperCanvas';
 
@@ -14,13 +15,14 @@ export function describe(s: WallpaperState): string {
   return `${pattern} · ${palette}`;
 }
 
-type View = 'presets' | 'all' | 'fav';
+type View = 'presets' | 'users' | 'all' | 'fav';
 
 export function Library({ onPicked, onExportPreset, busy }: { onPicked?: () => void; onExportPreset: (s: WallpaperState) => void; busy: boolean }) {
   const { library, libraryLoaded, currentId, open, toggleFavorite, remove, newWallpaper } = useStore();
   const [chosen, setFilter] = useState<View | null>(null);
-  // Until you pick, a fresh install opens on the presets and a used one on your own wallpapers.
+  // Until you pick, a fresh install opens on the gallery and a used one on your own wallpapers.
   const filter: View = chosen ?? (libraryLoaded && library.length > 0 ? 'all' : 'presets');
+  const gallery = filter === 'presets' || filter === 'users';
   const rows = filter === 'fav' ? library.filter((e) => e.favorite) : library;
   const favCount = library.filter((e) => e.favorite).length;
 
@@ -34,19 +36,30 @@ export function Library({ onPicked, onExportPreset, busy }: { onPicked?: () => v
       </div>
       <div className="library-filter">
         <Segmented
-          label="Show"
+          label="Library section"
           hideLabel
-          value={filter}
-          onChange={setFilter}
+          value={gallery ? 'gallery' : 'mine'}
+          onChange={(v) => setFilter(v === 'gallery' ? 'presets' : 'all')}
           options={[
-            { value: 'presets', label: 'Presets' },
-            { value: 'all', label: `Mine ${library.length}` },
-            { value: 'fav', label: `♥ ${favCount}` },
+            { value: 'gallery', label: 'Gallery' },
+            { value: 'mine', label: `Mine ${library.length}` },
           ]}
         />
+        <div className="subfilter" role="radiogroup" aria-label={gallery ? 'Gallery' : 'Mine'}>
+          {(gallery
+            ? [['presets', 'Presets'], ...(cloudEnabled ? [['users', 'From users']] : [])]
+            : [['all', 'All'], ['fav', `Favourites ${favCount}`]]
+          ).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={filter === v} className="chip" onClick={() => setFilter(v as View)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       {filter === 'presets' ? (
         <PresetList onPicked={onPicked} onExport={onExportPreset} busy={busy} />
+      ) : filter === 'users' ? (
+        <CommunityList onPicked={onPicked} onExport={onExportPreset} busy={busy} />
       ) : !libraryLoaded ? (
         <ul className="library-list" aria-busy="true" aria-label="Loading library">
           {[0, 1, 2].map((i) => (
@@ -128,58 +141,185 @@ export function Library({ onPicked, onExportPreset, busy }: { onPicked?: () => v
   );
 }
 
-function PresetList({ onPicked, onExport, busy }: { onPicked?: () => void; onExport: (s: WallpaperState) => void; busy: boolean }) {
+interface CardProps {
+  title: string;
+  sub: string;
+  state: WallpaperState;
+  current: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onDownload: () => void;
+  heart: { pressed: boolean; count?: number; label: string; onToggle: () => void };
+  onDelete?: () => void;
+}
+
+const CARD_W = 216;
+const CARD_H = 128;
+
+/** A gallery card: wide crop of the wallpaper, download and heart over it, name below. */
+function WallpaperCard({ title, sub, state, current, busy, onOpen, onDownload, heart, onDelete }: CardProps) {
+  const { state: mine } = useStore();
+  // Wide crop with no OLED edge; the export keeps the wallpaper's own finish.
+  const thumb: WallpaperState = { ...state, layout: { ...state.layout, overlay: 'minimal' }, finish: { ...state.finish, oled: 0 } };
+  return (
+    <li className="preset-card" aria-current={current ? 'true' : undefined}>
+      <button type="button" className="preset-open" onClick={onOpen}>
+        <span className="preset-img">
+          <WallpaperCanvas state={thumb} device={mine.device} width={CARD_W} height={CARD_H} priority={0} />
+        </span>
+        <span className="preset-meta">
+          <span className="preset-name">{title}</span>
+          <span className="preset-sub">{sub}</span>
+        </span>
+      </button>
+      <button type="button" className="preset-chip preset-dl" aria-label={`Download ${title}`} title="Download PNG for your watch" disabled={busy} onClick={onDownload}>
+        <DownloadIcon />
+      </button>
+      <button
+        type="button"
+        className={`preset-chip preset-fav${heart.count !== undefined ? ' with-count' : ''}`}
+        aria-label={heart.label}
+        aria-pressed={heart.pressed}
+        title={heart.label}
+        onClick={heart.onToggle}
+      >
+        <HeartIcon filled={heart.pressed} />
+        {heart.count !== undefined && <span className="num">{heart.count}</span>}
+      </button>
+      {onDelete && (
+        <button type="button" className="icon-btn preset-delete" aria-label={`Delete ${title} from From users`} title="Delete from From users" onClick={onDelete}>
+          <TrashIcon />
+        </button>
+      )}
+    </li>
+  );
+}
+
+function withMine(s: WallpaperState, mine: WallpaperState): WallpaperState {
+  return { ...s, device: mine.device, format: mine.format, exportScale: mine.exportScale };
+}
+
+type ListProps = { onPicked?: () => void; onExport: (s: WallpaperState) => void; busy: boolean };
+
+function PresetList({ onPicked, onExport, busy }: ListProps) {
   const { library, openPreset, togglePresetFavorite, currentPresetId, state } = useStore();
-  const W = 216;
-  const H = 128;
   return (
     <ul className="preset-list" aria-label="Ready-made wallpapers">
       {PRESETS.map((p: Preset) => {
         const fav = library.some((e) => e.presetId === p.id && e.favorite);
-        // The card shows a wide crop with no OLED edge; the real export keeps the preset's own finish.
-        const thumb: WallpaperState = { ...p.state, layout: { ...p.state.layout, overlay: 'minimal' }, finish: { ...p.state.finish, oled: 0 } };
-        const forExport: WallpaperState = { ...p.state, device: state.device, format: state.format, exportScale: state.exportScale };
         return (
-          <li key={p.id} className="preset-card" aria-current={currentPresetId === p.id ? 'true' : undefined}>
-            <button
-              type="button"
-              className="preset-open"
-              onClick={() => {
-                openPreset(p);
-                onPicked?.();
-              }}
-            >
-              <span className="preset-img">
-                <WallpaperCanvas state={thumb} device={state.device} width={W} height={H} priority={0} />
-              </span>
-              <span className="preset-meta">
-                <span className="preset-name">{p.name}</span>
-                <span className="preset-sub">{describe(p.state)}</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="preset-chip preset-dl"
-              aria-label={`Download ${p.name}`}
-              title="Download PNG for your watch"
-              disabled={busy}
-              onClick={() => onExport(forExport)}
-            >
-              <DownloadIcon />
-            </button>
-            <button
-              type="button"
-              className="preset-chip preset-fav"
-              aria-label={fav ? `Remove ${p.name} from favourites` : `Add ${p.name} to favourites`}
-              aria-pressed={fav}
-              title={fav ? 'In your favourites' : 'Save to favourites'}
-              onClick={() => togglePresetFavorite(p)}
-            >
-              <HeartIcon filled={fav} />
-            </button>
-          </li>
+          <WallpaperCard
+            key={p.id}
+            title={p.name}
+            sub={describe(p.state)}
+            state={p.state}
+            current={currentPresetId === p.id}
+            busy={busy}
+            onOpen={() => (openPreset(p), onPicked?.())}
+            onDownload={() => onExport(withMine(p.state, state))}
+            heart={{ pressed: fav, label: fav ? `Remove ${p.name} from favourites` : `Add ${p.name} to favourites`, onToggle: () => togglePresetFavorite(p) }}
+          />
         );
       })}
     </ul>
+  );
+}
+
+function CommunityList({ onPicked, onExport, busy }: ListProps) {
+  const { openPreset, currentPresetId, state } = useStore();
+  const account = useAccount();
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [rows, setRows] = useState<Published[] | null>(null);
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const mineOnly = onlyMine && account ? account.id : undefined;
+
+  useEffect(() => onFeedChanged(() => setTick((t) => t + 1)), []);
+  useEffect(() => {
+    let alive = true;
+    setError(null);
+    listPublished({ mine: mineOnly })
+      .then((r) => alive && setRows(r))
+      .catch((e) => alive && (setError((e as Error).message), setRows([])));
+    if (account) myLikes(account.id).then((s) => alive && setLiked(s)).catch(() => {});
+    else setLiked(new Set());
+    return () => {
+      alive = false;
+    };
+  }, [mineOnly, account, tick]);
+
+  const like = async (p: Published) => {
+    if (!account) return askSignIn();
+    const on = !liked.has(p.id);
+    // Show it at once; put it back if the server says no.
+    const flip = (yes: boolean) => {
+      setLiked((s) => {
+        const n = new Set(s);
+        if (yes) n.add(p.id);
+        else n.delete(p.id);
+        return n;
+      });
+      setRows((rs) => rs && rs.map((r) => (r.id === p.id ? { ...r, likes: r.likes + (yes ? 1 : -1) } : r)));
+    };
+    flip(on);
+    try {
+      await setLike(p.id, on);
+    } catch (e) {
+      flip(!on);
+      setError((e as Error).message);
+    }
+  };
+
+  const del = async (p: Published) => {
+    if (!confirm(`Delete “${p.name}” from From users? Your own copy in Mine stays.`)) return;
+    try {
+      await unpublish(p.id);
+      setRows((rs) => rs && rs.filter((r) => r.id !== p.id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <>
+      {account && (
+        <div className="community-scope">
+          <Switch label="Only mine" checked={onlyMine} onChange={setOnlyMine} />
+        </div>
+      )}
+      {error && <p className="form-error lib-error" role="alert">{error}</p>}
+      {rows === null ? (
+        <ul className="preset-list" aria-busy="true" aria-label="Loading">
+          {[0, 1].map((i) => <li key={i} className="preset-card preset-skeleton" />)}
+        </ul>
+      ) : rows.length === 0 ? (
+        <div className="empty">
+          <p>{mineOnly ? 'You have not published anything yet.' : 'Nothing published yet.'}</p>
+          <p className="muted">Make a wallpaper, then use Publish under Export. {account ? '' : 'You need an account for that.'}</p>
+          {!account && <button type="button" className="btn btn-secondary" onClick={askSignIn}>Sign in or create an account</button>}
+        </div>
+      ) : (
+        <ul className="preset-list" aria-label="Wallpapers from users">
+          {rows.map((p) => {
+            const on = liked.has(p.id);
+            return (
+              <WallpaperCard
+                key={p.id}
+                title={p.name}
+                sub={`by ${p.author}`}
+                state={p.state}
+                current={currentPresetId === `user-${p.id}`}
+                busy={busy}
+                onOpen={() => (openPreset({ id: `user-${p.id}`, name: p.name, state: p.state }), onPicked?.())}
+                onDownload={() => onExport(withMine(p.state, state))}
+                heart={{ pressed: on, count: p.likes, label: on ? `Unlike ${p.name}` : `Like ${p.name}`, onToggle: () => like(p) }}
+                onDelete={account?.id === p.userId ? () => del(p) : undefined}
+              />
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }
