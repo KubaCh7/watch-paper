@@ -1,5 +1,5 @@
 import { getDevice, type DeviceId } from '../../shared/devices';
-import { hexToRgb, resolveStops, styleIndex, OVERLAY_IDS, type WallpaperState } from '../../shared/state';
+import { hexToRgb, resolveStops, styleIndex, LEAK_SIDES, LIGHT_MODES, OVERLAY_IDS, type WallpaperState } from '../../shared/state';
 import { FRAG, VERT } from './shader';
 
 export class WebGLUnavailableError extends Error {}
@@ -115,7 +115,10 @@ export class Renderer {
     gl.uniform1f(this.u('uScale'), state.layout.scale);
     gl.uniform2f(this.u('uOffset'), state.layout.offsetX, -state.layout.offsetY);
     gl.uniform1f(this.u('uRot'), (state.layout.rotation * Math.PI) / 180);
-    gl.uniform1f(this.u('uLightAngle'), (state.light.angle * Math.PI) / 180);
+    const src = state.light.source;
+    // With a light source on, styles that shade by angle take it from the source's position.
+    const angle = src.on ? Math.atan2(0.5 - src.y, src.x - 0.5) : (state.light.angle * Math.PI) / 180;
+    gl.uniform1f(this.u('uLightAngle'), angle);
     gl.uniform1f(this.u('uLight'), state.light.strength);
     gl.uniform1f(this.u('uContrast'), state.light.contrast);
     gl.uniform1f(this.u('uGloss'), state.light.gloss);
@@ -123,6 +126,23 @@ export class Renderer {
     gl.uniform1f(this.u('uVignette'), state.finish.vignette);
     gl.uniform1f(this.u('uOled'), state.finish.oled);
     gl.uniform1f(this.u('uSharp'), state.finish.sharpness);
+    gl.uniform1f(this.u('uShapeA'), state.shape.a);
+    gl.uniform1f(this.u('uShapeB'), state.shape.b);
+    gl.uniform1f(this.u('uLayers'), state.layout.layers);
+    gl.uniform2f(this.u('uFlip'), state.layout.flipX ? -1 : 1, state.layout.flipY ? -1 : 1);
+    gl.uniform1f(this.u('uGlow'), state.light.glow);
+    gl.uniform1f(this.u('uSrcOn'), src.on ? 1 : 0);
+    gl.uniform1f(this.u('uSrcMode'), LIGHT_MODES.indexOf(src.mode));
+    gl.uniform1f(this.u('uSrcI'), src.intensity);
+    gl.uniform1f(this.u('uSrcSpread'), src.spread);
+    gl.uniform3fv(this.u('uSrcColor'), lightColor(src.color, src.warmth));
+    gl.uniform2f(this.u('uSrcPos'), src.x, src.y);
+    gl.uniform1f(this.u('uPaper'), state.finish.paper);
+    gl.uniform1f(this.u('uMatte'), state.finish.matte);
+    gl.uniform1f(this.u('uWash'), state.finish.wash);
+    gl.uniform3fv(this.u('uWashColor'), hexToRgb(state.finish.washColor).map((v) => v / 255));
+    gl.uniform1f(this.u('uLeak'), state.finish.leak);
+    gl.uniform1f(this.u('uLeakSide'), LEAK_SIDES.indexOf(state.finish.leakSide));
     gl.uniform1f(this.u('uOverlay'), OVERLAY_IDS.indexOf(state.layout.overlay));
     gl.uniform1f(this.u('uCorner'), getDevice(device).cornerRatio);
     const useImage = state.source === 'image' && this.texKey !== null && this.texKey === state.imageId;
@@ -150,6 +170,15 @@ export class Renderer {
     if (!blob) throw new Error('Could not encode PNG');
     return new Uint8Array(await blob.arrayBuffer());
   }
+}
+
+/** Light colour shifted warm (amber) or cool (blue) around warmth 0.5. */
+function lightColor(hex: string, warmth: number): number[] {
+  const c = hexToRgb(hex).map((v) => v / 255);
+  const k = (warmth - 0.5) * 2;
+  const tint = k >= 0 ? [1, 0.72, 0.42] : [0.55, 0.75, 1];
+  const a = Math.abs(k) * 0.7;
+  return c.map((v, i) => v * (1 - a + a * tint[i]));
 }
 
 let shared: Renderer | null = null;

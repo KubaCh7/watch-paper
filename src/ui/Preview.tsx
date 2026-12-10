@@ -140,8 +140,46 @@ function Watch({ state, device, zoom, showFace, showZones }: { state: WallpaperS
         <WallpaperCanvas state={state} device={device.id} width={w} height={h} priority={10} />
         {showFace && <FaceOverlay overlay={state.layout.overlay} width={w} />}
         {showZones && <SafeZones overlay={state.layout.overlay} />}
+        {state.light.source.on && <LightHandle x={state.light.source.x} y={state.light.source.y} />}
       </div>
     </div>
+  );
+}
+
+/** The light source on the preview: drag it, or focus it and use the arrow keys. */
+function LightHandle({ x, y }: { x: number; y: number }) {
+  const { update } = useStore();
+  const moveTo = (nx: number, ny: number) =>
+    update((s) => ({ ...s, light: { ...s.light, source: { ...s.light.source, x: Math.min(1, Math.max(0, nx)), y: Math.min(1, Math.max(0, ny)) } } }), 'drag-light');
+  const onPointerDown = (e: PointerEvent) => {
+    e.stopPropagation();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (!(e.currentTarget as Element).hasPointerCapture(e.pointerId)) return;
+    e.stopPropagation();
+    const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    moveTo((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const k = e.shiftKey ? 0.1 : 0.02;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] };
+    if (!moves[e.key]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    moveTo(x + moves[e.key][0], y + moves[e.key][1]);
+  };
+  return (
+    <button
+      type="button"
+      className="light-handle"
+      style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+      aria-label={`Light source at ${Math.round(x * 100)}% across, ${Math.round(y * 100)}% down. Drag or use the arrow keys to move it.`}
+      title="Drag to move the light"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onKeyDown={onKeyDown}
+    />
   );
 }
 

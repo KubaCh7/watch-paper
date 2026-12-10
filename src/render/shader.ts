@@ -35,6 +35,23 @@ uniform float uCorner;
 uniform float uUseImage;
 uniform sampler2D uImage;
 uniform float uImageAspect;
+uniform float uShapeA;
+uniform float uShapeB;
+uniform float uLayers;
+uniform vec2 uFlip;
+uniform float uGlow;
+uniform float uSrcOn;
+uniform float uSrcMode;
+uniform float uSrcI;
+uniform float uSrcSpread;
+uniform vec3 uSrcColor;
+uniform vec2 uSrcPos;
+uniform float uPaper;
+uniform float uMatte;
+uniform float uWash;
+uniform vec3 uWashColor;
+uniform float uLeak;
+uniform float uLeakSide;
 
 vec2 S; // seed offset
 
@@ -106,18 +123,20 @@ float sheets(vec2 p, float n, float spacing, float amp, float freq, float drift,
 
 float abstraction(vec2 p) {
   p = rot(-0.6 + (h1(1.0) - 0.5) * 0.9) * p;
-  return sheets(p, 6.0, 0.34, 0.3, 1.3, 0.22, 0.22, 0.95, 0.14);
+  float n = uLayers + 1.0;
+  return sheets(p, n, mix(0.18, 0.5, uShapeB), 0.3 * mix(0.3, 1.7, uShapeA), 1.3 * mix(0.6, 1.4, uShapeA), 0.22, 0.22, 0.95, 0.14);
 }
 
 float dunes(vec2 p) {
   p = rot(-0.35 + (h1(1.0) - 0.5) * 0.5) * p;
-  return sheets(p, 9.0, 0.23, 0.11, 2.3, 0.55, 0.18, 0.88, 0.2);
+  float n = min(uLayers + 4.0, 10.0);
+  return sheets(p, n, 2.07 / n, 0.11 * mix(0.3, 1.7, uShapeB), 2.3 * mix(0.5, 1.5, uShapeA), 0.55, 0.18, 0.88, 0.2);
 }
 
 float silk(vec2 p) {
   p = rot(-0.4 + (h1(5.0) - 0.5) * 0.7) * p;
-  float y = p.y + 0.2 * sin(p.x * 1.1 + S.x) + 0.07 * sin(p.x * 2.6 + S.y);
-  float band = y / 0.36;
+  float y = p.y + mix(0.04, 0.36, uShapeA) * sin(p.x * 1.1 + S.x) + 0.07 * sin(p.x * 2.6 + S.y);
+  float band = y / (0.36 * mix(0.45, 1.55, uShapeB));
   float id = floor(band);
   float f = fract(band);
   float lvl = 0.32 + 0.5 * (0.5 + 0.5 * sin(id * 1.25 + S.x));
@@ -131,12 +150,16 @@ float aurora(vec2 p) {
   p = rot(0.3 + (h1(1.0) - 0.5) * 0.6) * p;
   float t = wash(p);
   float bw = bevelW() * 2.0;
-  for (int i = 0; i < 5; i++) {
+  float n = uLayers;
+  float gap = 1.68 / max(n - 1.0, 1.0);
+  float amp = 0.26 * mix(0.3, 1.7, uShapeA);
+  for (int i = 0; i < 9; i++) {
     float fi = float(i);
-    float yi = -0.95 + fi * 0.42 + 0.26 * sin(p.x * (1.1 + 0.25 * fi) + S.x + fi * 1.7) + 0.08 * sin(p.x * 2.9 - fi + S.y);
+    if (fi >= n) break;
+    float yi = -0.95 + fi * gap + amp * sin(p.x * (1.1 + 0.25 * fi) + S.x + fi * 1.7) + 0.08 * sin(p.x * 2.9 - fi + S.y);
     float d = p.y - yi;
-    float ribbon = smoothstep(-bw, bw, d) * exp(-max(d, 0.0) * mix(2.2, 3.5, uSharp));
-    float lvl = 0.38 + 0.13 * fi;
+    float ribbon = smoothstep(-bw, bw, d) * exp(-max(d, 0.0) * mix(2.2, 3.5, uSharp) * mix(1.9, 0.5, uShapeB));
+    float lvl = 0.38 + 0.52 * fi / max(n - 1.0, 1.0);
     t = mix(t, lvl + 0.18 * exp(-max(d, 0.0) * 8.0), ribbon * 0.85);
   }
   return clamp(t, 0.0, 1.0);
@@ -150,13 +173,13 @@ float ringLines(float k, float width) {
 
 float orbit(vec2 p) {
   vec2 c = vec2((h1(1.0) - 0.5) * 1.1, (h1(2.0) - 0.5) * 1.1);
-  float R = 0.34 + 0.2 * h1(3.0);
+  float R = mix(0.16, 0.52, uShapeB) + 0.2 * h1(3.0);
   vec2 q = p - c;
   float r = length(q);
   float t = wash(p) + 0.18 * exp(-r * 1.3);
-  float gap = 0.05 + 0.025 * h1(4.0);
+  float gap = mix(0.025, 0.095, uShapeA) + 0.025 * h1(4.0);
   float k = (r - R) / gap;
-  if (k > 0.0) t += ringLines(k, mix(0.12, 0.05, uSharp)) * 0.32 * exp(-k * 0.12);
+  if (k > 0.0 && k < uLayers * 4.0 + 0.5) t += ringLines(k, mix(0.12, 0.05, uSharp)) * 0.32 * exp(-k * 0.12);
   float aa = fwidth(r) * 1.5;
   float inside = 1.0 - smoothstep(R - aa, R + aa, r);
   vec3 n = vec3(q / R, sqrt(max(0.0, 1.0 - dot(q, q) / (R * R))));
@@ -167,11 +190,11 @@ float orbit(vec2 p) {
 
 float eclipse(vec2 p) {
   vec2 c = vec2((h1(1.0) - 0.5) * 0.5, (h1(2.0) - 0.5) * 0.7);
-  float R = 0.42 + 0.15 * h1(3.0);
+  float R = mix(0.22, 0.62, uShapeA) + 0.15 * h1(3.0);
   vec2 q = p - c;
   float r = length(q);
   vec3 L = normalize(vec3(cos(uLightAngle), sin(uLightAngle), 0.35));
-  float halo = exp(-max(r - R, 0.0) * mix(4.0, 8.0, uSharp));
+  float halo = exp(-max(r - R, 0.0) * mix(4.0, 8.0, uSharp) * mix(1.8, 0.25, uShapeB));
   vec2 Ld = normalize(L.xy + 1e-4);
   float lit = 0.5 + 0.5 * dot(normalize(q + 1e-4), Ld);
   float t = wash(p) + 0.32 * halo * (0.35 + 0.65 * lit);
@@ -186,7 +209,7 @@ float eclipse(vec2 p) {
 
 float contour(vec2 p) {
   float h = fbm(p * 0.9 + S) * 0.7 + fbm(p * 0.35 - S) * 0.4;
-  float line = ringLines(h * 16.0, mix(0.07, 0.035, uSharp));
+  float line = ringLines(h * 16.0 * mix(0.4, 1.6, uShapeA), mix(0.07, 0.035, uSharp) * mix(0.4, 1.6, uShapeB));
   return clamp(0.18 + 0.5 * h + line * 0.24, 0.0, 1.0);
 }
 
@@ -194,7 +217,7 @@ float prism(vec2 p) {
   float ang = h1(1.0) * 6.2831;
   vec2 c = vec2((h1(3.0) - 0.5) * 0.5, (h1(4.0) - 0.5) * 0.6);
   vec2 q0 = rot(ang) * (p - c);
-  float R = 0.55 + 0.2 * h1(2.0);
+  float R = mix(0.3, 0.8, uShapeA) + 0.2 * h1(2.0);
   // Equilateral triangle SDF (Inigo Quilez, MIT).
   const float k = 1.7320508;
   vec2 q = q0;
@@ -205,8 +228,9 @@ float prism(vec2 p) {
   float sd = -length(q) * sign(q.y);
   // Beam: bands of light leaving the prism on one side.
   vec2 b = rot(0.4) * q0;
-  float beam = smoothstep(0.0, 0.05, b.x) * (1.0 - smoothstep(0.1, 0.55, abs(b.y - b.x * 0.35)));
-  float bands = floor(clamp((b.y - b.x * 0.35 + 0.55) / 1.1, 0.0, 0.999) * 6.0) / 5.0;
+  float bwid = mix(0.4, 1.6, uShapeB);
+  float beam = smoothstep(0.0, 0.05, b.x) * (1.0 - smoothstep(0.1 * bwid, 0.55 * bwid, abs(b.y - b.x * 0.35)));
+  float bands = floor(clamp((b.y - b.x * 0.35 + 0.55 * bwid) / (1.1 * bwid), 0.0, 0.999) * (uLayers + 1.0)) / uLayers;
   float t = wash(p) + 0.15 * exp(-max(sd, 0.0) * 2.5);
   t = mix(t, 0.35 + 0.55 * bands, beam * 0.8);
   // Faces from the centroid, each lit differently.
@@ -225,22 +249,24 @@ float bloom(vec2 p) {
   vec2 q = rot(h1(3.0) * 6.2831) * (p - c);
   float r = length(q);
   float a = atan(q.y, q.x);
-  float n = 6.0 + floor(h1(4.0) * 4.0);
+  float n = 4.0 + floor(uShapeA * 4.0 + h1(4.0) * 4.0);
   float seg = 6.2831 / n;
   float bw = bevelW();
   float t = wash(p) + 0.1 * exp(-r);
-  for (int k = 0; k < 4; k++) {
+  float rows = uLayers - 1.0;
+  for (int k = 0; k < 8; k++) {
     float fk = float(k);
-    float R = 1.45 - fk * 0.28;
+    if (fk >= rows) break;
+    float R = 1.45 - fk * 1.12 / rows;
     float off = fk * 0.5 * seg + r * 0.3 * (h1(5.0) - 0.5);
     float ap = mod(a + off, seg) - seg * 0.5;
     float x = r * cos(ap);
     float y = r * sin(ap);
-    float hw = R * (0.2 + 0.18 * 6.0 / n) * pow(max(sin(3.14159 * clamp(x / R, 0.0, 1.0)), 0.0), 0.8);
+    float hw = R * (0.2 + 0.18 * 6.0 / n) * mix(0.5, 1.5, uShapeB) * pow(max(sin(3.14159 * clamp(x / R, 0.0, 1.0)), 0.0), 0.8);
     float d = (hw - abs(y)) * step(0.0, x);
     float on = smoothstep(-bw, bw, d) * step(0.0, x);
-    float lvl = 0.3 + fk * 0.17;
-    float st = lvl + 0.28 * (x / R) - 0.12 * abs(y) / max(hw, 1e-3) + 0.06 * (1.0 - smoothstep(0.0, 0.02, abs(y)));
+    float lvl = 0.26 + 0.38 * fk / max(rows - 1.0, 1.0);
+    float st = lvl + 0.22 * (x / R) - 0.12 * abs(y) / max(hw, 1e-3) + 0.06 * (1.0 - smoothstep(0.0, 0.02, abs(y)));
     float sh = exp(-max(-d, 0.0) * 14.0) * (1.0 - on) * step(0.0, x);
     t *= 1.0 - 0.45 * sh;
     t = mix(t, st, on);
@@ -253,7 +279,7 @@ float facets(vec2 p) {
   vec2 q = p - c;
   float r = length(q);
   float a = atan(q.y, q.x);
-  float n = 5.0 + floor(h1(4.0) * 3.0);
+  float n = 3.0 + floor(uShapeA * 4.0 + h1(4.0) * 3.0);
   float seg = 6.2831 / n;
   float rotOff = h1(3.0) * seg;
   float apS = mod(a - rotOff, seg) - seg * 0.5;
@@ -262,7 +288,7 @@ float facets(vec2 p) {
   vec2 w = r * vec2(cos(ap), sin(ap));
   float R = 0.95 + 0.3 * h1(5.0);
   vec2 tip = vec2(R, 0.0);
-  vec2 val = R * 0.4 * vec2(cos(seg * 0.5), sin(seg * 0.5));
+  vec2 val = R * mix(0.7, 0.1, uShapeB) * vec2(cos(seg * 0.5), sin(seg * 0.5));
   vec2 e = val - tip;
   vec2 nrm = normalize(vec2(-e.y, e.x));
   float dIn = dot(w - tip, nrm) * sign(dot(-tip, nrm));
@@ -280,13 +306,16 @@ float facets(vec2 p) {
 
 float ripples(vec2 p) {
   float w = 0.0;
-  for (int i = 0; i < 3; i++) {
+  float srcs = max(uLayers - 2.0, 1.0);
+  for (int i = 0; i < 7; i++) {
     float fi = float(i);
+    if (fi >= srcs) break;
     vec2 s = (vec2(h1(fi * 2.0 + 5.0), h1(fi * 2.0 + 6.0)) - 0.5) * vec2(2.4, 3.0);
     float d = length(p - s);
-    w += sin(d * (6.0 + 3.0 * h1(fi + 70.0)) - fi) / (1.0 + d * 0.8);
+    w += sin(d * (6.0 + 3.0 * h1(fi + 70.0)) * mix(0.5, 1.5, uShapeA) - fi) / (1.0 + d * 0.8);
   }
-  float line = ringLines(w * 2.2, mix(0.08, 0.04, uSharp));
+  w *= sqrt(3.0 / srcs);
+  float line = ringLines(w * 2.2, mix(0.08, 0.04, uSharp) * mix(0.4, 1.6, uShapeB));
   return clamp(wash(p) + 0.18 * (0.5 + 0.3 * w) + 0.32 * line, 0.0, 1.0);
 }
 
@@ -334,8 +363,9 @@ float starlight(vec2 p) {
   float glow = exp(-length(p - gc) * 1.1);
   float neb = fbm(p * 1.1 + S);
   float t = 0.12 + 0.3 * glow + 0.14 * neb * (0.4 + glow);
-  t += starLayer(p, 22.0, 0.8, 0.09) * 0.55 + starLayer(p + 2.3, 48.0, 0.86, 0.08) * 0.35;
-  t += sparkles(p, 3.2, 0.62) * 0.55;
+  float dens = mix(0.5, 1.5, uShapeA);
+  t += starLayer(p, 22.0 * dens, 0.8, 0.09) * 0.55 + starLayer(p + 2.3, 48.0 * dens, 0.86, 0.08) * 0.35;
+  t += sparkles(p, 3.2, mix(0.85, 0.4, uShapeB)) * mix(0.3, 0.8, uShapeB);
   return clamp(t, 0.0, 1.0);
 }
 
@@ -346,7 +376,7 @@ vec2 toPattern(vec2 uv) {
   float c = cos(-uRot);
   float s = sin(-uRot);
   p = mat2(c, s, -s, c) * p;
-  return p / uScale;
+  return p * uFlip / uScale;
 }
 
 vec4 imageSample(vec2 p) {
@@ -413,10 +443,11 @@ void main() {
   vec2 uvd = vec2(uv.x, 1.0 - uv.y);
   vec2 p = toPattern(uv);
 
-  float e = 2.0 / uRes.y / uScale;
+  // Neighbours one pixel away on screen, so the bump follows rotation and flips.
+  float e = 2.0 / uRes.y;
   float h = field(p);
-  float hx = field(p + vec2(e, 0.0));
-  float hy = field(p + vec2(0.0, e));
+  float hx = field(toPattern(uv + vec2(1.0 / uRes.x, 0.0)));
+  float hy = field(toPattern(uv + vec2(0.0, 1.0 / uRes.y)));
 
   float k = pow(3.0, (uContrast - 0.5) * 2.0);
   float calm = calmMask(uvd);
@@ -433,23 +464,68 @@ void main() {
   }
 
   // Light: bump normal from the height field.
-  vec2 grad = vec2(hx - h, hy - h) / e;
+  vec2 grad = vec2(hx - h, hy - h) / e * uScale;
   vec2 tilt = grad * 0.06;
   tilt /= 1.0 + length(tilt); // steep bevels tilt at most 45 degrees, no black outlines
   vec3 n = normalize(vec3(-tilt, 1.0));
+  float aspect = uRes.x / uRes.y;
+  // Light source position in screen units (x right, y up), and the direction towards it.
+  vec2 sp = vec2(uSrcPos.x, 1.0 - uSrcPos.y);
+  vec2 toSrc = (sp - uv) * vec2(aspect, 1.0);
+  float dSrc = length(toSrc);
   vec3 L = normalize(vec3(cos(uLightAngle), sin(uLightAngle), 0.9));
+  if (uSrcOn > 0.5) L = normalize(vec3(toSrc / max(dSrc, 1e-3), 0.9));
   float diff = dot(n, L);
   float shade = mix(1.0, 0.45 + 0.75 * diff, uLight);
   vec3 R = reflect(-L, n);
   float spec = pow(max(R.z, 0.0), mix(6.0, 80.0, uGloss)) * uGloss * uLight;
   col = col * shade + spec * 0.55 * mix(uStops[3], vec3(1.0), 0.5);
 
+  // Glow: the brightest tones bleed light.
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  col += mix(col, uStops[4], 0.4) * smoothstep(0.35, 0.95, luma) * uGlow * 0.7;
+
+  // Light source: bloom (a soft light), spotlight (a pool, the rest falls dark) or rim (edges facing it light up).
+  if (uSrcOn > 0.5) {
+    float rad = mix(0.08, 0.75, uSrcSpread);
+    float fall = exp(-dSrc * dSrc / (rad * rad));
+    // Light stays off the quiet zones so the time stays readable.
+    float keep = 1.0 - 0.7 * calm;
+    int m = int(uSrcMode + 0.5);
+    if (m == 0) {
+      // Screen blend: brightens without clipping everything to white.
+      vec3 add = uSrcColor * (fall * 0.75 + exp(-dSrc / rad) * 0.15) * uSrcI * keep;
+      col = 1.0 - (1.0 - col) * (1.0 - clamp(add, 0.0, 1.0));
+    } else if (m == 1) {
+      float pool = 1.0 - smoothstep(rad * 0.7, rad * 1.6, dSrc);
+      col *= mix(1.0 - 0.85 * uSrcI, 1.0 + 0.4 * uSrcI * keep, pool);
+      col += uSrcColor * pool * uSrcI * 0.08 * keep;
+    } else {
+      float edge = max(dot(tilt / max(length(tilt), 1e-4), toSrc / max(dSrc, 1e-3)), 0.0) * smoothstep(0.02, 0.25, length(tilt));
+      col += uSrcColor * edge * uSrcI * 1.2 * mix(0.35, 1.0, exp(-dSrc * dSrc / (rad * rad * 4.0))) * keep;
+      col += uSrcColor * fall * uSrcI * 0.15 * keep;
+    }
+  }
+
   // Calm zones: darker and flatter.
   col = mix(col, col * 0.85, calm * 0.5);
+
+  // Tone: matte fade lifts the blacks, colour wash tints the whole image.
+  col = col * (1.0 - 0.25 * uMatte) + uMatte * 0.16 * mix(vec3(0.6), uStops[2], 0.5);
+  vec3 tinted = col * mix(vec3(1.0), uWashColor * 1.35, 0.75) + uWashColor * 0.06;
+  col = mix(col, tinted, uWash * 0.8);
 
   // Vignette.
   float v = length((uv - 0.5) * vec2(1.0, 0.9)) * 1.4;
   col *= 1.0 - uVignette * smoothstep(0.35, 1.05, v) * 0.85;
+
+  // Light leak from one side, screen-blended.
+  int ls = int(uLeakSide + 0.5);
+  float ld = ls == 0 ? uv.x : ls == 1 ? 1.0 - uv.x : ls == 2 ? 1.0 - uv.y : uv.y;
+  float along = ls < 2 ? uv.y : uv.x;
+  float leak = exp(-ld * 3.2) * (0.65 + 0.35 * sin(along * 5.0 + S.x)) * uLeak;
+  vec3 leakCol = mix(vec3(1.0, 0.45, 0.2), vec3(1.0, 0.8, 0.5), along);
+  col = 1.0 - (1.0 - col) * (1.0 - leakCol * leak);
 
   // OLED blend: deep black towards the rounded display edge.
   vec2 px = uv * uRes;
@@ -464,6 +540,11 @@ void main() {
   vec2 cell = floor(uv * uRes / max(uRes.y / 500.0, 1.0));
   float g = hash12(cell + uSeed * 17.0) - 0.5;
   col += g * uGrain * 0.12;
+
+  // Paper: soft fibres at a fixed physical scale, multiplied in.
+  vec2 pp = uv * vec2(aspect, 1.0) * 90.0;
+  float fib = noise(pp + S) * 0.45 + noise(pp * 2.7 - S) * 0.25 + noise(pp * 0.12 + S.yx) * 0.3;
+  col *= 1.0 + (fib - 0.5) * uPaper * 0.3;
 
   outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;

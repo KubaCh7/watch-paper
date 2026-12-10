@@ -1,13 +1,13 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { DEVICES, exportSize, getDevice } from '../../shared/devices';
 import {
-  OVERLAY_IDS, OVERLAY_NAMES, PALETTE_IDS, PALETTES, STYLE_IDS, STYLE_NAMES,
-  type OverlayId, type WallpaperState,
+  DEFAULT_STATE, LAYER_STYLES, LEAK_SIDES, LIGHT_MODES, OVERLAY_IDS, OVERLAY_NAMES, PALETTE_IDS, PALETTES, SHAPE_LABELS,
+  STYLE_IDS, STYLE_NAMES, mixHex, type LeakSide, type LightMode, type OverlayId, type WallpaperState,
 } from '../../shared/state';
 import { api } from '../api';
 import { useStore } from '../store';
-import { IconButton, Section, Segmented, Slider } from './controls';
-import { ArchiveIcon, ChevronLeft, ChevronRight, CloseIcon, PlusIcon, ResetIcon } from './icons';
+import { ColorField, IconButton, Section, Segmented, Slider, Switch } from './controls';
+import { ArchiveIcon, ChevronLeft, ChevronRight, CloseIcon, FlipHIcon, FlipVIcon, PlusIcon, ResetIcon } from './icons';
 import { WallpaperCanvas } from './WallpaperCanvas';
 
 const TABS = ['Style', 'Color', 'Layout', 'Light', 'Finish'] as const;
@@ -61,9 +61,12 @@ function StyleTab() {
   const d = getDevice(state.device);
   const thumbH = Math.round((thumbW * d.height) / d.width);
   const setSeed = (seed: number) => update((s) => ({ ...s, seed: Math.min(99, Math.max(1, seed)) }), 'seed');
+  const setShape = (k: 'a' | 'b', v: number) => update((s) => ({ ...s, shape: { ...s.shape, [k]: v } }), `shape-${k}`);
+  const [labelA, labelB] = SHAPE_LABELS[state.style];
+  const procedural = state.source === 'procedural';
   return (
     <>
-      {state.source === 'image' && (
+      {!procedural && (
         <Section title="Photo">
           <p className="note">Your photo uses the same overlay, light and finish. Pick a pattern to go back.</p>
           <button type="button" className="btn btn-secondary" onClick={() => update((s) => ({ ...s, source: 'procedural' }))}>
@@ -74,7 +77,7 @@ function StyleTab() {
       <Section title="Pattern">
         <div className="style-grid" role="radiogroup" aria-label="Pattern">
           {STYLE_IDS.map((id) => {
-            const selected = state.source === 'procedural' && state.style === id;
+            const selected = procedural && state.style === id;
             return (
               <button
                 key={id}
@@ -99,6 +102,19 @@ function StyleTab() {
           })}
         </div>
       </Section>
+      {procedural && (
+        <Section
+          title={`Shape · ${STYLE_NAMES[state.style]}`}
+          aside={
+            <IconButton label="Reset shape" onClick={() => update((s) => ({ ...s, shape: { ...DEFAULT_STATE.shape } }))}>
+              <ResetIcon />
+            </IconButton>
+          }
+        >
+          <Slider label={labelA} value={state.shape.a} min={0} max={1} step={0.01} onChange={(v) => setShape('a', v)} format={pct} />
+          <Slider label={labelB} value={state.shape.b} min={0} max={1} step={0.01} onChange={(v) => setShape('b', v)} format={pct} />
+        </Section>
+      )}
       <Section title="Variation">
         <div className="seed-row">
           <IconButton label="Previous variation" onClick={() => setSeed(state.seed - 1)} disabled={state.seed <= 1}>
@@ -126,21 +142,25 @@ function Stripe({ colors }: { colors: string[] }) {
   );
 }
 
+const CUSTOM_NAMES = ['Shadow', 'Middle', 'Highlight'];
+
 function ColorTab() {
   const { state, update } = useStore();
   const setColor = (i: number, hex: string) =>
     update((s) => ({ ...s, palette: 'custom', customColors: s.customColors.map((c, j) => (j === i ? hex : c)) }), `color-${i}`);
+  const setLight = (k: 'glow' | 'contrast', v: number) => update((s) => ({ ...s, light: { ...s.light, [k]: v } }), `light-${k}`);
+  const names = state.customColors.length === 2 ? ['Shadow', 'Highlight'] : CUSTOM_NAMES;
   return (
     <>
       <Section title="Palette">
-        <div className="palette-list" role="radiogroup" aria-label="Palette">
+        <div className="palette-grid" role="radiogroup" aria-label="Palette">
           {PALETTE_IDS.map((id) => (
             <button
               key={id}
               type="button"
               role="radio"
               aria-checked={state.palette === id}
-              className="palette-row"
+              className="palette-tile"
               onClick={() => update((s) => ({ ...s, palette: id }))}
             >
               <Stripe colors={PALETTES[id].stops} />
@@ -151,7 +171,7 @@ function ColorTab() {
             type="button"
             role="radio"
             aria-checked={state.palette === 'custom'}
-            className="palette-row"
+            className="palette-tile"
             onClick={() => update((s) => ({ ...s, palette: 'custom' }))}
           >
             <Stripe colors={state.customColors} />
@@ -159,35 +179,37 @@ function ColorTab() {
           </button>
         </div>
       </Section>
-      <Section title="Custom gradient">
+      <Section title="Custom colours">
         <div className="custom-colors">
           {state.customColors.map((c, i) => (
-            <div className="color-field" key={i}>
-              <label className="color-input">
-                <input type="color" value={c} onChange={(e) => setColor(i, e.target.value)} aria-label={`Colour ${i + 1}`} />
-                <span className="mono">{c}</span>
-              </label>
+            <ColorField key={i} label={names[i]} value={c} onChange={(hex) => setColor(i, hex)}>
               {state.customColors.length > 2 && (
                 <IconButton
-                  label={`Remove colour ${i + 1}`}
+                  label={`Remove ${names[i].toLowerCase()} colour`}
                   onClick={() => update((s) => ({ ...s, palette: 'custom', customColors: s.customColors.filter((_, j) => j !== i) }))}
                 >
                   <CloseIcon />
                 </IconButton>
               )}
-            </div>
+            </ColorField>
           ))}
           {state.customColors.length < 3 && (
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => update((s) => ({ ...s, palette: 'custom', customColors: [...s.customColors, '#ffffff'] }))}
+              onClick={() =>
+                update((s) => ({ ...s, palette: 'custom', customColors: [s.customColors[0], mixHex(s.customColors[0], s.customColors[1], 0.5), s.customColors[1]] }))
+              }
             >
-              <PlusIcon /> Add colour
+              <PlusIcon /> Add a middle colour
             </button>
           )}
         </div>
-        <p className="note">Darkest first. The darkest colour is what the quiet zones under the time fall back to.</p>
+        <p className="note">Editing a colour switches to Custom. The shadow colour is what the quiet zones under the time fall back to.</p>
+      </Section>
+      <Section title="Tone">
+        <Slider label="Glow" value={state.light.glow} min={0} max={1} step={0.01} onChange={(v) => setLight('glow', v)} format={pct} />
+        <Slider label="Contrast" value={state.light.contrast} min={0} max={1} step={0.01} onChange={(v) => setLight('contrast', v)} format={pct} />
       </Section>
     </>
   );
@@ -209,10 +231,13 @@ function OverlayGlyph({ id }: { id: OverlayId }) {
   );
 }
 
+const signed = (v: number) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+
 function LayoutTab() {
   const { state, update } = useStore();
   const set = <K extends keyof WallpaperState['layout']>(k: K, v: WallpaperState['layout'][K]) =>
     update((s) => ({ ...s, layout: { ...s.layout, [k]: v } }), `layout-${k}`);
+  const usesLayers = state.source === 'procedural' && LAYER_STYLES.includes(state.style);
   return (
     <>
       <Section title="Watch face">
@@ -234,32 +259,58 @@ function LayoutTab() {
         <p className="note">The pattern stays darker and calmer where the time and complications sit.</p>
       </Section>
       <Section
-        title="Position"
+        title="Transform"
         aside={
           <IconButton
-            label="Reset position"
-            onClick={() => update((s) => ({ ...s, layout: { ...s.layout, scale: 1, offsetX: 0, offsetY: 0, rotation: 0 } }))}
+            label="Reset transform"
+            onClick={() =>
+              update((s) => ({ ...s, layout: { ...s.layout, scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false } }))
+            }
           >
             <ResetIcon />
           </IconButton>
         }
       >
-        <Slider label="Scale" value={state.layout.scale} min={0.5} max={2.5} step={0.01} onChange={(v) => set('scale', v)} format={(v) => `${v.toFixed(2)}×`} />
-        <Slider label="Horizontal" value={state.layout.offsetX} min={-1} max={1} step={0.01} onChange={(v) => set('offsetX', v)} format={(v) => (v > 0 ? '+' : '') + v.toFixed(2)} />
-        <Slider label="Vertical" value={state.layout.offsetY} min={-1} max={1} step={0.01} onChange={(v) => set('offsetY', v)} format={(v) => (v > 0 ? '+' : '') + v.toFixed(2)} />
+        <Slider label="Horizontal" value={state.layout.offsetX} min={-1} max={1} step={0.01} onChange={(v) => set('offsetX', v)} format={signed} />
+        <Slider label="Vertical" value={state.layout.offsetY} min={-1} max={1} step={0.01} onChange={(v) => set('offsetY', v)} format={signed} />
+        <Slider label="Scale" value={state.layout.scale} min={0.5} max={2.5} step={0.01} onChange={(v) => set('scale', v)} format={pct} />
         <Slider label="Rotation" value={state.layout.rotation} min={-180} max={180} step={1} onChange={(v) => set('rotation', v)} format={(v) => `${Math.round(v)}°`} />
+        <div className="flip-row" role="group" aria-label="Flip">
+          <button type="button" className="btn btn-secondary" aria-pressed={state.layout.flipX} onClick={() => set('flipX', !state.layout.flipX)}>
+            <FlipHIcon /> Flip horizontal
+          </button>
+          <button type="button" className="btn btn-secondary" aria-pressed={state.layout.flipY} onClick={() => set('flipY', !state.layout.flipY)}>
+            <FlipVIcon /> Flip vertical
+          </button>
+        </div>
         <p className="note">Drag the watch to move, Shift-drag to rotate, scroll to scale.</p>
+      </Section>
+      <Section title="Detail">
+        <Slider
+          label="Layers"
+          value={state.layout.layers}
+          min={2}
+          max={9}
+          step={1}
+          disabled={!usesLayers}
+          onChange={(v) => set('layers', v)}
+        />
+        {!usesLayers && (
+          <p className="note">
+            {state.source === 'image' ? 'Photos have no layers.' : `${STYLE_NAMES[state.style]} has no layers; use Shape on the Style tab.`}
+          </p>
+        )}
       </Section>
     </>
   );
 }
 
-function LightDial({ angle }: { angle: number }) {
+function LightDial({ angle, off }: { angle: number; off?: boolean }) {
   const a = (angle * Math.PI) / 180;
   const x = 20 + Math.cos(a) * 14;
   const y = 20 - Math.sin(a) * 14;
   return (
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="dial">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="dial" opacity={off ? 0.4 : 1}>
       <circle cx="20" cy="20" r="14" fill="none" stroke="var(--control)" />
       <line x1="20" y1="20" x2={x} y2={y} stroke="var(--text)" strokeWidth="1.5" />
       <circle cx={x} cy={y} r="3" fill="var(--text)" />
@@ -267,37 +318,103 @@ function LightDial({ angle }: { angle: number }) {
   );
 }
 
+const MODE_NAMES: Record<LightMode, string> = { bloom: 'Bloom', spot: 'Spotlight', rim: 'Rim' };
+
 function LightTab() {
   const { state, update } = useStore();
   const set = <K extends keyof WallpaperState['light']>(k: K, v: number) =>
     update((s) => ({ ...s, light: { ...s.light, [k]: v } }), `light-${k}`);
+  const src = state.light.source;
+  const setSrc = <K extends keyof WallpaperState['light']['source']>(k: K, v: WallpaperState['light']['source'][K]) =>
+    update((s) => ({ ...s, light: { ...s.light, source: { ...s.light.source, [k]: v } } }), `src-${k}`);
   return (
-    <Section title="Light">
-      <div className="dial-row">
-        <LightDial angle={state.light.angle} />
-        <div className="grow">
-          <Slider label="Direction" value={state.light.angle} min={0} max={360} step={1} onChange={(v) => set('angle', v)} format={(v) => `${Math.round(v)}°`} />
+    <>
+      <Section
+        title="Light source"
+        aside={<Switch label="Enable" ariaLabel="Enable light source" checked={src.on} onChange={(v) => setSrc('on', v)} />}
+      >
+        <Segmented
+          label="Kind"
+          hideLabel
+          value={src.mode}
+          onChange={(v) => setSrc('mode', v)}
+          options={LIGHT_MODES.map((m) => ({ value: m, label: MODE_NAMES[m], disabled: !src.on }))}
+        />
+        <Slider label="Intensity" value={src.intensity} min={0} max={1} step={0.01} disabled={!src.on} onChange={(v) => setSrc('intensity', v)} format={pct} />
+        <Slider label="Spread" value={src.spread} min={0} max={1} step={0.01} disabled={!src.on} onChange={(v) => setSrc('spread', v)} format={pct} />
+        <Slider label="Warmth" value={src.warmth} min={0} max={1} step={0.01} disabled={!src.on} onChange={(v) => setSrc('warmth', v)} format={(v) => (v === 0.5 ? 'Neutral' : v > 0.5 ? `Warm ${Math.round((v - 0.5) * 200)}%` : `Cool ${Math.round((0.5 - v) * 200)}%`)} />
+        <ColorField label="Colour" value={src.color} onChange={(hex) => setSrc('color', hex)} />
+        <Slider label="Horizontal" value={src.x} min={0} max={1} step={0.01} disabled={!src.on} onChange={(v) => setSrc('x', v)} format={pct} />
+        <Slider label="Vertical" value={src.y} min={0} max={1} step={0.01} disabled={!src.on} onChange={(v) => setSrc('y', v)} format={pct} />
+        <p className="note">{src.on ? 'Drag the light on the watch to move it.' : 'Turn the light on to place a glow, a spotlight or a rim light on the wallpaper.'}</p>
+      </Section>
+      <Section
+        title="Shading"
+        aside={
+          <IconButton
+            label="Reset light"
+            onClick={() => update((s) => ({ ...s, light: { ...DEFAULT_STATE.light, source: { ...DEFAULT_STATE.light.source } } }))}
+          >
+            <ResetIcon />
+          </IconButton>
+        }
+      >
+        <div className="dial-row">
+          <LightDial angle={state.light.angle} off={src.on} />
+          <div className="grow">
+            <Slider label="Direction" value={state.light.angle} min={0} max={360} step={1} disabled={src.on} onChange={(v) => set('angle', v)} format={(v) => `${Math.round(v)}°`} />
+          </div>
         </div>
-      </div>
-      <Slider label="Strength" value={state.light.strength} min={0} max={1} step={0.01} onChange={(v) => set('strength', v)} format={pct} />
-      <Slider label="Contrast" value={state.light.contrast} min={0} max={1} step={0.01} onChange={(v) => set('contrast', v)} format={pct} />
-      <Slider label="Gloss" value={state.light.gloss} min={0} max={1} step={0.01} onChange={(v) => set('gloss', v)} format={pct} />
-    </Section>
+        {src.on && <p className="note">Shading follows the light source.</p>}
+        <Slider label="Depth" value={state.light.strength} min={0} max={1} step={0.01} onChange={(v) => set('strength', v)} format={pct} />
+        <Slider label="Gloss" value={state.light.gloss} min={0} max={1} step={0.01} onChange={(v) => set('gloss', v)} format={pct} />
+      </Section>
+    </>
   );
 }
 
+const SIDE_NAMES: Record<LeakSide, string> = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
+
 function FinishTab() {
   const { state, update } = useStore();
-  const set = <K extends keyof WallpaperState['finish']>(k: K, v: number) =>
+  const set = <K extends keyof WallpaperState['finish']>(k: K, v: WallpaperState['finish'][K]) =>
     update((s) => ({ ...s, finish: { ...s.finish, [k]: v } }), `finish-${k}`);
+  const f = state.finish;
   return (
-    <Section title="Finish">
-      <Slider label="Grain" value={state.finish.grain} min={0} max={1} step={0.01} onChange={(v) => set('grain', v)} format={pct} />
-      <Slider label="Vignette" value={state.finish.vignette} min={0} max={1} step={0.01} onChange={(v) => set('vignette', v)} format={pct} />
-      <Slider label="OLED black edge" value={state.finish.oled} min={0} max={1} step={0.01} onChange={(v) => set('oled', v)} format={pct} />
-      <Slider label="Sharpness" value={state.finish.sharpness} min={0} max={1} step={0.01} onChange={(v) => set('sharpness', v)} format={pct} />
-      <p className="note">The OLED edge fades into true black so the wallpaper melts into the watch bezel.</p>
-    </Section>
+    <>
+      <Section
+        title="Texture"
+        aside={
+          <IconButton label="Reset effects" onClick={() => update((s) => ({ ...s, finish: { ...DEFAULT_STATE.finish } }))}>
+            <ResetIcon />
+          </IconButton>
+        }
+      >
+        <Slider label="Grain" value={f.grain} min={0} max={1} step={0.01} onChange={(v) => set('grain', v)} format={pct} />
+        <Slider label="Paper" value={f.paper} min={0} max={1} step={0.01} onChange={(v) => set('paper', v)} format={pct} />
+        <Slider label="Sharpness" value={f.sharpness} min={0} max={1} step={0.01} onChange={(v) => set('sharpness', v)} format={pct} />
+      </Section>
+      <Section title="Tone">
+        <Slider label="Matte fade" value={f.matte} min={0} max={1} step={0.01} onChange={(v) => set('matte', v)} format={pct} />
+        <Slider label="Colour wash" value={f.wash} min={0} max={1} step={0.01} onChange={(v) => set('wash', v)} format={pct} />
+        <ColorField label="Wash colour" value={f.washColor} onChange={(hex) => set('washColor', hex)} />
+      </Section>
+      <Section title="Light leak">
+        <Slider label="Intensity" value={f.leak} min={0} max={1} step={0.01} onChange={(v) => set('leak', v)} format={pct} />
+        <Segmented
+          label="Side"
+          hideLabel
+          value={f.leakSide}
+          onChange={(v) => set('leakSide', v)}
+          options={LEAK_SIDES.map((side) => ({ value: side, label: SIDE_NAMES[side], disabled: f.leak === 0 }))}
+        />
+      </Section>
+      <Section title="Edges">
+        <Slider label="Vignette" value={f.vignette} min={0} max={1} step={0.01} onChange={(v) => set('vignette', v)} format={pct} />
+        <Slider label="OLED black edge" value={f.oled} min={0} max={1} step={0.01} onChange={(v) => set('oled', v)} format={pct} />
+        <p className="note">The OLED edge fades into true black so the wallpaper melts into the watch bezel.</p>
+      </Section>
+    </>
   );
 }
 

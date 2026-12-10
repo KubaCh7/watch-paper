@@ -66,3 +66,9 @@ export const ResetIcon = (p: SVGProps<SVGSVGElement>) => (
 export const ArchiveIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="2" y="3" width="12" height="3" rx="1" /><path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6" /><path d="M6.5 9h3" /></svg>
 );
+export const FlipHIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M8 2v12" strokeDasharray="1.5 2" /><path d="M5.5 4.5 2 11.5h3.5z" /><path d="M10.5 4.5 14 11.5h-3.5z" /></svg>
+);
+export const FlipVIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M2 8h12" strokeDasharray="1.5 2" /><path d="M4.5 5.5 11.5 2v3.5z" /><path d="M4.5 10.5 11.5 14v-3.5z" /></svg>
+);

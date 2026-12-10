@@ -11,12 +11,17 @@ Photos Watch Face).
 ## Features
 
 - 12 procedural patterns (Aurora, Dunes, Orbit, Eclipse, Contour, Prism, Abstraction, Silk, Bloom, Facets, Ripples,
-  Starlight), each a WebGL2 shader, fully deterministic from its seed (1-99).
-- 7 palettes (Ultraviolet, Graphite, Glacier, Desert, Moss, Ember, Mono) plus a custom gradient of 2-3 colours.
-- Layout: scale, offset and rotation (drag the watch, Shift-drag to rotate, scroll to scale), and four face layouts
-  (time at top, time at bottom, four corners, minimal). The pattern goes darker and calmer where the time and
-  complications sit.
-- Light (direction, strength, contrast, gloss) and finish (grain, vignette, OLED black edge, sharpness).
+  Starlight), each a WebGL2 shader, fully deterministic from its seed (1-99). Every pattern has two shape controls of
+  its own (Silk: flow and fold width, Bloom: petals and petal width, Orbit: ring spacing and planet size, ...).
+- Color: 9 palettes (Ultraviolet, Glacier, Rose, Ember, Moss, Graphite, Indigo, Desert, Mono) plus custom colours
+  (shadow, optional middle, highlight) with hex fields, glow and contrast.
+- Layout: position, scale, rotation, horizontal and vertical flip (drag the watch, Shift-drag to rotate, scroll to
+  scale), layer count for the layered patterns, and four face layouts (time at top, time at bottom, four corners,
+  minimal). The pattern goes darker and calmer where the time and complications sit.
+- Light: a light source you drag on the preview, as a bloom, a spotlight or a rim light, with intensity, spread,
+  colour and warmth; shading depth, direction and gloss.
+- Finish: grain, paper texture, sharpness, matte fade, colour wash, a light leak from any side, vignette and an OLED
+  black edge.
 - Import your own photo; it gets the same overlay, light and finish.
 - 1:1 preview inside a watch case with a mock face, safe-zone outlines, and a strip that shows the same wallpaper on
   every watch size.

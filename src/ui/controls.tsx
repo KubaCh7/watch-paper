@@ -92,10 +92,10 @@ export function Segmented<T extends string | number>({ label, value, options, on
   );
 }
 
-export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ label, checked, onChange, ariaLabel }: { label: string; checked: boolean; onChange: (v: boolean) => void; ariaLabel?: string }) {
   return (
     <label className="switch">
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" checked={checked} aria-label={ariaLabel} onChange={(e) => onChange(e.target.checked)} />
       <span className="switch-track" aria-hidden="true" />
       <span>{label}</span>
     </label>
@@ -119,5 +119,37 @@ export function IconButton({ label, onClick, disabled, children, pressed }: { la
     <button type="button" className="icon-btn" aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>
       {children}
     </button>
+  );
+}
+
+const HEX_RE = /^#?[0-9a-f]{6}$/i;
+
+/** Colour well plus an editable hex field. */
+export function ColorField({ label, value, onChange, children }: { label: string; value: string; onChange: (hex: string) => void; children?: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="color-field">
+      <label className="color-label" htmlFor={id}>{label}</label>
+      <div className="color-input">
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label} colour`} />
+        <input
+          id={id}
+          key={value}
+          className="hex mono"
+          defaultValue={value.toUpperCase()}
+          spellCheck={false}
+          maxLength={7}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (HEX_RE.test(v)) onChange((v.startsWith('#') ? v : `#${v}`).toLowerCase());
+            else e.target.value = value.toUpperCase();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          }}
+        />
+      </div>
+      {children}
+    </div>
   );
 }

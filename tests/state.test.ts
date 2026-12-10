@@ -3,7 +3,7 @@ import { createHistory, push, redo, undo } from '../shared/history';
 import { normalizeLibrary } from '../shared/library';
 import {
   DEFAULT_STATE, normalizeState, parseState, PALETTES, resolveStops, rng, serializeState, shuffleState, statesEqual,
-  STYLE_IDS, type WallpaperState,
+  SHAPE_LABELS, STYLE_IDS, type WallpaperState,
 } from '../shared/state';
 
 describe('state serialization', () => {
@@ -36,6 +36,43 @@ describe('state serialization', () => {
     expect(s.layout.overlay).toBe('time-top');
     expect(s.light.contrast).toBe(0.5);
     expect(s.customColors).toEqual(DEFAULT_STATE.customColors); // one valid colour is not enough
+  });
+
+  it('upgrades a v1 state saved before shape, light source and tone existed', () => {
+    const old = { v: 1, name: 'Old', style: 'silk', seed: 3, palette: 'moss', layout: { scale: 1.2, offsetX: 0, offsetY: 0, rotation: 10, overlay: 'minimal' }, light: { angle: 90, strength: 0.4, contrast: 0.6, gloss: 0.2 }, finish: { grain: 0.1, vignette: 0.3, oled: 0.2, sharpness: 0.5 } };
+    const s = normalizeState(old);
+    expect(s.layout.rotation).toBe(10);
+    expect(s.light.contrast).toBe(0.6);
+    expect(s.shape).toEqual(DEFAULT_STATE.shape);
+    expect(s.light.source).toEqual(DEFAULT_STATE.light.source);
+    expect(s.finish.paper).toBe(0);
+    expect(s.layout.flipX).toBe(false);
+    expect(s.layout.layers).toBe(DEFAULT_STATE.layout.layers);
+  });
+
+  it('clamps the new controls and rejects bad colours and modes', () => {
+    const s = normalizeState({
+      shape: { a: 4, b: -1 },
+      layout: { layers: 3.6, flipX: 'yes', flipY: true },
+      light: { glow: 2, source: { on: 1, mode: 'laser', color: 'red', x: 3, y: -2 } },
+      finish: { washColor: '#ABCDEF', leakSide: 'middle', paper: 0.4 },
+    });
+    expect(s.shape).toEqual({ a: 1, b: 0 });
+    expect(s.layout.layers).toBe(4);
+    expect(s.layout.flipX).toBe(false);
+    expect(s.layout.flipY).toBe(true);
+    expect(s.light.glow).toBe(1);
+    expect(s.light.source.on).toBe(false);
+    expect(s.light.source.mode).toBe('bloom');
+    expect(s.light.source.color).toBe('#ffffff');
+    expect([s.light.source.x, s.light.source.y]).toEqual([1, 0]);
+    expect(s.finish.washColor).toBe('#abcdef');
+    expect(s.finish.leakSide).toBe('left');
+    expect(s.finish.paper).toBe(0.4);
+  });
+
+  it('every style has two shape labels', () => {
+    for (const style of STYLE_IDS) expect(SHAPE_LABELS[style]).toHaveLength(2);
   });
 
   it('rounds the seed and keeps it in 1..99', () => {
