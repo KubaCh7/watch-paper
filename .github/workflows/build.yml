@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish a GitHub release (tag v<package.json version>) with the installers'
+        type: boolean
+        default: false
 
 jobs:
   test:
@@ -60,7 +65,7 @@ jobs:
   # A pushed tag like v0.1.0 publishes the installers as a GitHub release.
   release:
     needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,6 +80,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la out
-          gh release create "$GITHUB_REF_NAME" out/*.dmg out/*.exe \
-            --title "Watch Wallpaper Studio $GITHUB_REF_NAME" \
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p 'require("./package.json").version')"; fi
+          gh release create "$TAG" out/*.dmg out/*.exe --target "$GITHUB_SHA" \
+            --title "Watch Wallpaper Studio $TAG" \
             --notes-file .github/release-notes.md

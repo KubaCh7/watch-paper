@@ -16,6 +16,8 @@ Photos Watch Face).
 | macOS, Intel | [Watch-Wallpaper-Studio-mac-x64.dmg](https://github.com/KubaCh7/watch-paper/releases/latest/download/Watch-Wallpaper-Studio-mac-x64.dmg) |
 | Windows 10 / 11, 64-bit | [Watch-Wallpaper-Studio-Windows-Setup.exe](https://github.com/KubaCh7/watch-paper/releases/latest/download/Watch-Wallpaper-Studio-Windows-Setup.exe) |
 
+No install: the same studio runs in the browser at **https://watch-paper.vercel.app** (PNG and ZIP export, library kept in the browser; HEIC and the share menu need the Mac app).
+
 All versions: [Releases](https://github.com/KubaCh7/watch-paper/releases). The builds are not signed by Apple or
 Microsoft yet, so the first launch shows a warning; see [First launch](#first-launch).
 
@@ -125,7 +127,8 @@ GitHub Actions (`.github/workflows/build.yml`) runs typecheck and tests on Ubunt
 `windows-latest` it builds, runs the WebGL smoke test against the real app, packages, and uploads the `.dmg` and
 `.exe` as workflow artifacts.
 
-To publish a release, bump `version` in `package.json`, then push a tag with the same version:
+To publish a release, bump `version` in `package.json`, then either open Actions, Build, **Run workflow** and tick
+*Publish a GitHub release*, or push a tag with the same version:
 
 ```bash
 git tag v0.1.1 && git push origin v0.1.1
