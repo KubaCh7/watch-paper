@@ -176,7 +176,7 @@ export function App() {
           <button type="button" className="btn btn-secondary" onClick={() => importImage()} aria-label="Import image" title={`Import image (${modKey}I)`}>
             <ImageIcon /> {!narrow && 'Import image'}
           </button>
-          <button type="button" className="btn btn-primary" onClick={exportOne} disabled={busy} aria-busy={busy} title={`Export (${modKey}E)`}>
+          <button type="button" className="btn btn-primary" onClick={() => exportOne()} disabled={busy} aria-busy={busy} title={`Export (${modKey}E)`}>
             {busy ? <span className="spinner" aria-hidden="true" /> : <ExportIcon />} {busy ? 'Exporting…' : 'Export'}
           </button>
         </div>
@@ -185,7 +185,7 @@ export function App() {
       <main className="panels">
         {showLibraryPanel && (
           <aside className="panel panel-library" aria-label="Library">
-            <Library />
+            <Library onExportPreset={(st) => exportOne(st)} busy={busy} />
           </aside>
         )}
         <section className="panel panel-canvas" aria-label="Preview">
@@ -227,7 +227,7 @@ export function App() {
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.key === 'Escape' && setLibraryOpen(false)}
           >
-            <Library onPicked={() => setLibraryOpen(false)} />
+            <Library onPicked={() => setLibraryOpen(false)} onExportPreset={(st) => exportOne(st)} busy={busy} />
           </aside>
         </div>
       )}

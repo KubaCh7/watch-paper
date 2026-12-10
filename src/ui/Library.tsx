@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { getDevice } from '../../shared/devices';
+import { PRESETS, type Preset } from '../../shared/presets';
 import { PALETTES, STYLE_NAMES, type WallpaperState } from '../../shared/state';
 import { useStore } from '../store';
 import { Segmented } from './controls';
-import { HeartIcon, PlusIcon, TrashIcon } from './icons';
+import { DownloadIcon, HeartIcon, PlusIcon, TrashIcon } from './icons';
 import { WallpaperCanvas } from './WallpaperCanvas';
 
 export function describe(s: WallpaperState): string {
@@ -13,18 +14,20 @@ export function describe(s: WallpaperState): string {
   return `${pattern} · ${palette}`;
 }
 
-export function Library({ onPicked }: { onPicked?: () => void }) {
+type View = 'presets' | 'all' | 'fav';
+
+export function Library({ onPicked, onExportPreset, busy }: { onPicked?: () => void; onExportPreset: (s: WallpaperState) => void; busy: boolean }) {
   const { library, libraryLoaded, currentId, open, toggleFavorite, remove, newWallpaper } = useStore();
-  const [filter, setFilter] = useState<'all' | 'fav'>('all');
+  const [chosen, setFilter] = useState<View | null>(null);
+  // Until you pick, a fresh install opens on the presets and a used one on your own wallpapers.
+  const filter: View = chosen ?? (libraryLoaded && library.length > 0 ? 'all' : 'presets');
   const rows = filter === 'fav' ? library.filter((e) => e.favorite) : library;
   const favCount = library.filter((e) => e.favorite).length;
 
   return (
     <div className="library">
       <div className="library-head">
-        <h2>
-          Library <span className="muted num">{library.length}</span>
-        </h2>
+        <h2>Library</h2>
         <button type="button" className="icon-btn" aria-label="New wallpaper" title="New wallpaper" onClick={newWallpaper}>
           <PlusIcon />
         </button>
@@ -36,12 +39,15 @@ export function Library({ onPicked }: { onPicked?: () => void }) {
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'All' },
-            { value: 'fav', label: `Favourites ${favCount}` },
+            { value: 'presets', label: 'Presets' },
+            { value: 'all', label: `Mine ${library.length}` },
+            { value: 'fav', label: `♥ ${favCount}` },
           ]}
         />
       </div>
-      {!libraryLoaded ? (
+      {filter === 'presets' ? (
+        <PresetList onPicked={onPicked} onExport={onExportPreset} busy={busy} />
+      ) : !libraryLoaded ? (
         <ul className="library-list" aria-busy="true" aria-label="Loading library">
           {[0, 1, 2].map((i) => (
             <li key={i} className="lib-row lib-row-skeleton">
@@ -119,5 +125,61 @@ export function Library({ onPicked }: { onPicked?: () => void }) {
         </ul>
       )}
     </div>
+  );
+}
+
+function PresetList({ onPicked, onExport, busy }: { onPicked?: () => void; onExport: (s: WallpaperState) => void; busy: boolean }) {
+  const { library, openPreset, togglePresetFavorite, currentPresetId, state } = useStore();
+  const W = 216;
+  const H = 128;
+  return (
+    <ul className="preset-list" aria-label="Ready-made wallpapers">
+      {PRESETS.map((p: Preset) => {
+        const fav = library.some((e) => e.presetId === p.id && e.favorite);
+        // The card shows a wide crop with no OLED edge; the real export keeps the preset's own finish.
+        const thumb: WallpaperState = { ...p.state, layout: { ...p.state.layout, overlay: 'minimal' }, finish: { ...p.state.finish, oled: 0 } };
+        const forExport: WallpaperState = { ...p.state, device: state.device, format: state.format, exportScale: state.exportScale };
+        return (
+          <li key={p.id} className="preset-card" aria-current={currentPresetId === p.id ? 'true' : undefined}>
+            <button
+              type="button"
+              className="preset-open"
+              onClick={() => {
+                openPreset(p);
+                onPicked?.();
+              }}
+            >
+              <span className="preset-img">
+                <WallpaperCanvas state={thumb} device={state.device} width={W} height={H} priority={0} />
+              </span>
+              <span className="preset-meta">
+                <span className="preset-name">{p.name}</span>
+                <span className="preset-sub">{describe(p.state)}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="preset-chip preset-dl"
+              aria-label={`Download ${p.name}`}
+              title="Download PNG for your watch"
+              disabled={busy}
+              onClick={() => onExport(forExport)}
+            >
+              <DownloadIcon />
+            </button>
+            <button
+              type="button"
+              className="preset-chip preset-fav"
+              aria-label={fav ? `Remove ${p.name} from favourites` : `Add ${p.name} to favourites`}
+              aria-pressed={fav}
+              title={fav ? 'In your favourites' : 'Save to favourites'}
+              onClick={() => togglePresetFavorite(p)}
+            >
+              <HeartIcon filled={fav} />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

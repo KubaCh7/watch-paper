@@ -197,6 +197,29 @@ html[data-platform='darwin'] .topbar { padding-left: 84px; }
 .lib-delete { display: none; }
 .lib-row:hover .lib-delete, .lib-row:focus-within .lib-delete { display: inline-flex; }
 .lib-row-skeleton { padding: 8px; gap: 12px; }
+.preset-list { list-style: none; margin: 0; padding: 4px 8px 12px; overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.preset-card { flex-shrink: 0; position: relative; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--raised); }
+.preset-card:hover { border-color: var(--control); }
+.preset-card[aria-current='true'] { border-color: var(--text); }
+.preset-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 0; }
+.preset-open:focus-visible { outline-offset: -2px; }
+.preset-img { display: block; aspect-ratio: 216 / 128; overflow: hidden; background: var(--active); }
+.preset-img canvas { display: block; width: 100% !important; height: 100% !important; }
+.preset-meta { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px 10px; }
+.preset-name { font-weight: 600; font-size: 14px; }
+.preset-sub { color: var(--muted); font-size: var(--fs-small); }
+/* Round chips over the picture: they sit on any wallpaper, so they bring their own dark glass. */
+.preset-chip {
+  position: absolute; top: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: rgba(10, 11, 13, 0.62); color: #fff; transition: background-color 120ms, transform 120ms;
+}
+.preset-chip:hover:not(:disabled) { background: rgba(10, 11, 13, 0.85); }
+.preset-chip:active:not(:disabled) { transform: scale(0.94); }
+.preset-chip:disabled { opacity: 0.5; cursor: default; }
+.preset-dl { left: 8px; }
+.preset-fav { right: 8px; }
+.preset-fav[aria-pressed='true'] { color: #ff8fab; }
 .lib-row-skeleton .lib-thumb { width: 40px; height: 48px; background: var(--active); border-radius: 10px; }
 .bar { display: block; height: 12px; width: 120px; background: var(--active); border-radius: 4px; }
 .bar-short { width: 80px; margin-top: 6px; }

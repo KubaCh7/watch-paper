@@ -5,6 +5,8 @@ export interface LibraryEntry {
   favorite: boolean;
   updatedAt: string; // ISO
   state: WallpaperState;
+  /** Set when the entry was saved from a ready-made preset (by its heart). */
+  presetId?: string;
 }
 
 export interface LibraryFile {
@@ -25,6 +27,7 @@ export function normalizeLibrary(input: unknown): LibraryFile {
       favorite: e.favorite === true,
       updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date(0).toISOString(),
       state: normalizeState(e.state),
+      ...(typeof e.presetId === 'string' && /^[a-z0-9-]{1,40}$/.test(e.presetId) ? { presetId: e.presetId } : {}),
     });
   }
   return { v: 1, entries };

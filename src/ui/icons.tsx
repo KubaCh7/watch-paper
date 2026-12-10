@@ -81,3 +81,6 @@ export const MoonIcon = (p: SVGProps<SVGSVGElement>) => (
 export const SystemIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="2" y="2.5" width="12" height="8.5" rx="1.5" /><path d="M6 14h4M8 11v3" /></svg>
 );
+export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M8 2.5v8" /><path d="m4.8 7.5 3.2 3.2 3.2-3.2" /><path d="M3 13.5h10" /></svg>
+);

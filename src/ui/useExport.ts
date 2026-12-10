@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { DEVICES, exportFileName, exportSize } from '../../shared/devices';
 import { api } from '../api';
 import { getRenderer } from '../render/renderer';
+import type { WallpaperState } from '../../shared/state';
 import { useStore } from '../store';
 
 export interface ExportNotice {
@@ -11,11 +12,14 @@ export interface ExportNotice {
 }
 
 export function useExport(onExported: (path: string) => void) {
-  const { state } = useStore();
+  const { state: current } = useStore();
+  const state = current;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<ExportNotice | null>(null);
 
-  const exportOne = useCallback(async () => {
+  /** Exports the open wallpaper, or `other` (a preset) when given. */
+  const exportOne = useCallback(async (other?: WallpaperState) => {
+    const state = other ?? current;
     const r = getRenderer();
     if (!r || busy) return;
     setBusy(true);
@@ -36,7 +40,7 @@ export function useExport(onExported: (path: string) => void) {
     } finally {
       setBusy(false);
     }
-  }, [state, busy, onExported]);
+  }, [current, busy, onExported]);
 
   const exportZip = useCallback(async () => {
     const r = getRenderer();

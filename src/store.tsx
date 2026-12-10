@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { createHistory, push, redo, reset, undo, type History } from '../shared/history';
 import type { LibraryEntry, LibraryFile } from '../shared/library';
+import type { Preset } from '../shared/presets';
 import { DEFAULT_STATE, normalizeState, shuffleState, statesEqual, type WallpaperState } from '../shared/state';
 import { api } from './api';
 import { getRenderer } from './render/renderer';
@@ -42,6 +43,11 @@ interface Store {
   open: (id: string) => void;
   newWallpaper: () => void;
   toggleFavorite: (id: string) => void;
+  /** Open a ready-made preset in the editor. It joins the library once you change it. */
+  openPreset: (p: Preset) => void;
+  /** Heart on a preset: saves it to the library as a favourite, or unmarks that copy. */
+  togglePresetFavorite: (p: Preset) => void;
+  currentPresetId: string | null;
   remove: (id: string) => void;
   importImage: () => Promise<void>;
   /** Image element for an imported photo id, once it is decoded. */
@@ -71,6 +77,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('unsaved');
   const [imageVersion, setImageVersion] = useState(0);
+  const [currentPresetId, setCurrentPresetId] = useState<string | null>(null);
   const lastSaved = useRef<WallpaperState | null>(null);
   const state = history.present;
 
@@ -101,6 +108,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lastSaved.current = state;
       const id = currentId ?? newId();
       if (!currentId) setCurrentId(id);
+      setCurrentPresetId(null);
       setLibrary((prev) => {
         const entry: LibraryEntry = {
           id,
@@ -155,6 +163,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!e) return;
       lastSaved.current = e.state;
       setCurrentId(id);
+      setCurrentPresetId(null);
       setSaveStatus('saved');
       dispatch({ type: 'load', state: e.state });
     },
@@ -165,6 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const s = normalizeState({ ...shuffleState(DEFAULT_STATE), name: nextUntitled(library), device: state.device });
     lastSaved.current = null;
     setCurrentId(null);
+    setCurrentPresetId(null);
     setSaveStatus('unsaved');
     dispatch({ type: 'load', state: s });
     // Saved on the next tick by the autosave effect, because it differs from the default.
@@ -178,6 +188,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return next;
       }),
     [persist],
+  );
+
+  // A preset keeps the watch size and export settings you already chose.
+  const withMySettings = useCallback(
+    (p: Preset): WallpaperState => ({ ...p.state, device: state.device, format: state.format, exportScale: state.exportScale }),
+    [state.device, state.format, state.exportScale],
+  );
+
+  const openPreset = useCallback(
+    (p: Preset) => {
+      const s = withMySettings(p);
+      lastSaved.current = s; // not saved until it is changed
+      setCurrentId(null);
+      setCurrentPresetId(p.id);
+      setSaveStatus('unsaved');
+      dispatch({ type: 'load', state: s });
+    },
+    [withMySettings],
+  );
+
+  const togglePresetFavorite = useCallback(
+    (p: Preset) =>
+      setLibrary((prev) => {
+        const saved = prev.find((e) => e.presetId === p.id);
+        const next = saved
+          ? prev.map((e) => (e === saved ? { ...e, favorite: !e.favorite } : e))
+          : [{ id: newId(), favorite: true, updatedAt: new Date().toISOString(), state: withMySettings(p), presetId: p.id }, ...prev];
+        persist(next);
+        return next;
+      }),
+    [persist, withMySettings],
   );
 
   const remove = useCallback(
@@ -229,11 +270,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       open,
       newWallpaper,
       toggleFavorite,
+      openPreset,
+      togglePresetFavorite,
+      currentPresetId,
       remove,
       importImage,
       imageVersion,
     }),
-    [state, history, update, library, libraryLoaded, currentId, saveStatus, open, newWallpaper, toggleFavorite, remove, importImage, imageVersion],
+    [state, history, update, library, libraryLoaded, currentId, saveStatus, open, newWallpaper, toggleFavorite, openPreset, togglePresetFavorite, currentPresetId, remove, importImage, imageVersion],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
