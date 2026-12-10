@@ -7,7 +7,8 @@ import { HeartIcon, PlusIcon, TrashIcon } from './icons';
 import { WallpaperCanvas } from './WallpaperCanvas';
 
 export function describe(s: WallpaperState): string {
-  const pattern = s.source === 'image' ? 'Photo' : STYLE_NAMES[s.style];
+  if (s.source === 'image') return 'Photo';
+  const pattern = STYLE_NAMES[s.style];
   const palette = s.palette === 'custom' ? 'Custom' : PALETTES[s.palette].name;
   return `${pattern} · ${palette}`;
 }
@@ -83,7 +84,7 @@ export function Library({ onPicked }: { onPicked?: () => void }) {
                   }}
                 >
                   <span className="lib-thumb" style={{ width: 48, height: 48 }}>
-                    <span style={{ width: tw, height: th, borderRadius: tw * d.cornerRatio, overflow: 'hidden', display: 'block' }}>
+                    <span style={{ width: tw, height: th, borderRadius: tw * d.cornerRatio, overflow: 'hidden', display: 'block', background: 'var(--active)' }}>
                       <WallpaperCanvas state={e.state} device={e.state.device} width={tw} height={th} priority={0} />
                     </span>
                   </span>

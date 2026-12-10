@@ -77,7 +77,8 @@ float softW() { return mix(0.22, 0.012, uSharp); }
 // ---------- styles: each returns a height in 0..1 ----------
 float aurora(vec2 p) {
   // Curtains: a wavy lower edge, light fading upwards, fine vertical rays.
-  float x = p.x + 0.5 * (fbm(vec2(p.x * 0.5, p.y * 0.3) + S) - 0.5);
+  // Low-frequency warp with slope < 1 so x never folds back on itself (that made a seam).
+  float x = p.x + 0.35 * (noise(vec2(p.x * 0.7, p.y * 0.3) + S) - 0.5);
   float f = 0.0;
   for (int i = 0; i < 2; i++) {
     float fi = float(i);
@@ -183,7 +184,9 @@ float contour(vec2 p) {
   float k = h * 14.0;
   float fw = fwidth(k);
   float dist = 0.5 - abs(fract(k) - 0.5); // 0 on a contour line
-  float line = 1.0 - smoothstep(fw * 0.5, fw * mix(3.5, 1.2, uSharp), dist);
+  // Width in pattern units so preview, thumbnails and the 2x export match; fwidth only anti-aliases.
+  float w = mix(0.07, 0.035, uSharp);
+  float line = 1.0 - smoothstep(w - fw * 0.75, w + fw * 0.75, dist);
   return clamp(h * 0.55 + line * 0.45, 0.0, 1.0);
 }
 
@@ -400,7 +403,9 @@ void main() {
   col *= 1.0 - smoothstep(-band, 0.0, sd) * min(1.0, uOled * 1.4);
 
   // Grain, deterministic per pixel.
-  float g = hash12(gl_FragCoord.xy + uSeed * 17.0) - 0.5;
+  // One grain cell per native display pixel (a 500 px tall reference), whatever the render size.
+  vec2 cell = floor(uv * uRes / max(uRes.y / 500.0, 1.0));
+  float g = hash12(cell + uSeed * 17.0) - 0.5;
   col += g * uGrain * 0.12;
 
   outColor = vec4(clamp(col, 0.0, 1.0), 1.0);

@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process';
 import electronPath from 'electron';
 
 execSync('node scripts/build-electron.mjs', { stdio: 'inherit' });
-const server = await createServer({ configFile: 'vite.config.ts' });
+const server = await createServer({ configFile: 'vite.config.mts' });
 await server.listen();
 const url = `http://localhost:${server.config.server.port}`;
 const child = spawn(electronPath, ['.'], { stdio: 'inherit', env: { ...process.env, VITE_DEV_SERVER_URL: url } });

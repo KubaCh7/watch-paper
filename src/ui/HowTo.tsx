@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, isMac } from '../api';
 import { CloseIcon, FolderIcon, ShareIcon } from './icons';
 
@@ -18,6 +18,11 @@ export function HowTo({ open, onClose, exportedPath }: Props) {
   }, [open]);
 
   const fileName = exportedPath?.split(/[\\/]/).pop();
+  const [auto, setAuto] = useState(() => localStorage.getItem('wws-hide-howto') !== '1');
+  const setAutoPref = (v: boolean) => {
+    setAuto(v);
+    localStorage.setItem('wws-hide-howto', v ? '0' : '1');
+  };
 
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="howto-title" onClose={onClose} onCancel={onClose}>
@@ -59,21 +64,24 @@ export function HowTo({ open, onClose, exportedPath }: Props) {
         for it to sync, and continue from step 2.
       </p>
       <div className="dialog-actions">
-        {exportedPath && (
+        <label className="check">
+          <input type="checkbox" checked={auto} onChange={(e) => setAutoPref(e.target.checked)} />
+          Show after every export
+        </label>
+        <span className="grow" />
+        {exportedPath && api.platform !== 'browser' && (
           <button type="button" className="btn btn-secondary" onClick={() => api.revealInFolder(exportedPath)}>
             <FolderIcon /> {isMac ? 'Show in Finder' : 'Show in folder'}
           </button>
         )}
         {exportedPath && api.shareSupported && (
-          <button type="button" className="btn btn-primary" onClick={() => api.share(exportedPath)}>
+          <button type="button" className="btn btn-secondary" onClick={() => api.share(exportedPath)}>
             <ShareIcon /> Share
           </button>
         )}
-        {!exportedPath && (
-          <button type="button" className="btn btn-primary" onClick={onClose}>
-            Got it
-          </button>
-        )}
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          Done
+        </button>
       </div>
     </dialog>
   );

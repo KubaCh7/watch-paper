@@ -1,0 +1,57 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  package:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            dist: dist:mac
+            artifact: "release/*.dmg"
+          - os: windows-latest
+            dist: dist:win
+            artifact: "release/*.exe"
+    runs-on: ${{ matrix.os }}
+    env:
+      # No code signing yet (see README). Stops electron-builder from looking for certificates.
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      # Launch the real app and prove WebGL2 renders a non-blank, deterministic wallpaper on this OS.
+      - name: WebGL smoke test
+        shell: bash
+        run: npx electron . --smoke-test
+
+      - run: npm run ${{ matrix.dist }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watch-wallpaper-studio-${{ matrix.os }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error

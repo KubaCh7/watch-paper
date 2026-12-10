@@ -14,10 +14,12 @@ mac:
     - target: dmg
       arch: [arm64, x64]
   identity: null # unsigned for now, see README
+  icon: build/icon.png
   hardenedRuntime: false
 dmg:
   artifactName: ${productName}-${version}-${arch}.dmg
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch: [x64]

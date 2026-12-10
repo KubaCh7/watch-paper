@@ -1,0 +1,166 @@
+# Watch Wallpaper Studio
+
+A desktop app (macOS and Windows) that generates wallpapers for the **Photos** face on Apple Watch.
+You design on your computer, export a PNG, send it to your iPhone with AirDrop and make it a watch face in Photos.
+Everything runs offline: no backend, no account, no hosting.
+
+**What it cannot do:** Apple gives no way for an app to install a watch face. The app ends with the exported file and a
+short guide ("Set it as your watch face"); the last step happens on the iPhone in Photos (Share, Create Watch Face,
+Photos Watch Face).
+
+## Features
+
+- 12 procedural patterns (Aurora, Dunes, Orbit, Eclipse, Contour, Prism, Abstraction, Silk, Bloom, Facets, Ripples,
+  Starlight), each a WebGL2 shader, fully deterministic from its seed (1-99).
+- 7 palettes (Ultraviolet, Graphite, Glacier, Desert, Moss, Ember, Mono) plus a custom gradient of 2-3 colours.
+- Layout: scale, offset and rotation (drag the watch, Shift-drag to rotate, scroll to scale), and four face layouts
+  (time at top, time at bottom, four corners, minimal). The pattern goes darker and calmer where the time and
+  complications sit.
+- Light (direction, strength, contrast, gloss) and finish (grain, vignette, OLED black edge, sharpness).
+- Import your own photo; it gets the same overlay, light and finish.
+- 1:1 preview inside a watch case with a mock face, safe-zone outlines, and a strip that shows the same wallpaper on
+  every watch size.
+- Library of designs saved as parameters (not bitmaps) in `library.json` in the app's user-data folder; favourites.
+- Export PNG (or HEIC on macOS) at 1x or 2x native resolution, or a ZIP with every size. macOS: Share menu for AirDrop.
+- Undo/redo, Shuffle, keyboard shortcuts.
+
+### Watch sizes
+
+Native pixel sizes from Apple's HIG (watchOS screen sizes) and apple.com tech specs, checked December 2026:
+
+| Preset | Models | Pixels | 2x export |
+| --- | --- | --- | --- |
+| 40 mm | Series 4-6, SE | 324 x 394 | 648 x 788 |
+| 41 mm | Series 7-9 | 352 x 430 | 704 x 860 |
+| 42 mm | Series 10-11 | 374 x 446 | 748 x 892 |
+| 44 mm | Series 4-6, SE | 368 x 448 | 736 x 896 |
+| 45 mm | Series 7-9 | 396 x 484 | 792 x 968 |
+| 46 mm | Series 10-11 | 416 x 496 | 832 x 992 |
+| Ultra 49 mm | Ultra, Ultra 2 | 410 x 502 | 820 x 1004 |
+| Ultra 3 49 mm | Ultra 3 | 422 x 514 | 844 x 1028 |
+
+The 2x export is larger than the display on purpose: the Photos face lets you zoom and reframe, and extra pixels keep
+that sharp. Pick 1x if you want the exact native size. Older 38 mm and 42 mm (Series 1-3) watches are left out; they
+cannot run a current watchOS.
+
+### Shortcuts
+
+| Action | macOS | Windows |
+| --- | --- | --- |
+| Undo / Redo | Cmd+Z / Cmd+Shift+Z | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) |
+| Export | Cmd+E | Ctrl+E |
+| Export all sizes (ZIP) | Cmd+Shift+E | Ctrl+Shift+E |
+| Import image | Cmd+I | Ctrl+I |
+| New wallpaper | Cmd+N | Ctrl+N |
+| Shuffle | Space (when no text field is focused) | Space |
+| Move / rotate / scale pattern | Arrows / Shift+arrows / + and - on the focused preview | same |
+
+## Development
+
+Needs Node 22.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+`npm run dev` starts Vite for the renderer, bundles the main and preload scripts with esbuild and opens Electron.
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+Smoke test (launches the real app hidden, checks WebGL2 draws a non-blank image and that the same settings render
+the same pixels twice, then exits with 0 or 1):
+
+```bash
+npm run build && npx electron . --smoke-test
+```
+
+### Packages
+
+```bash
+npm run dist:mac
+```
+
+```bash
+npm run dist:win
+```
+
+`dist:mac` builds two `.dmg` files (Apple Silicon `arm64` and Intel `x64`) and has to run on a Mac. `dist:win` builds an
+NSIS installer `.exe` and is easiest on Windows. Output goes to `release/`.
+
+GitHub Actions (`.github/workflows/build.yml`) runs typecheck and tests on Ubuntu, then on `macos-latest` and
+`windows-latest` it builds, runs the WebGL smoke test against the real app, packages, and uploads the `.dmg` and
+`.exe` as workflow artifacts.
+
+## Architecture
+
+```
+electron/main.ts        window, app menu + shortcuts, file dialogs, library.json, image import, PNG/HEIC/ZIP export, ShareMenu
+electron/preload.ts     the only bridge: window.studio (contextIsolation on, nodeIntegration off, sandbox on)
+shared/state.ts         WallpaperState: the one serializable JSON object, validation, palettes, shuffle
+shared/history.ts       undo/redo over WallpaperState, slider drags coalesce into one step
+shared/devices.ts       watch presets, export sizes, file names
+shared/library.ts       library file format
+src/render/shader.ts    one GLSL fragment shader: 12 patterns, light, calm zones, finish
+src/render/renderer.ts  one WebGL2 context renders preview, thumbnails and exports
+src/render/scheduler.ts batches renders per animation frame, preview first
+src/store.tsx           React state: history, library autosave, imported photos
+src/ui/                 shell, library, preview + device strip, inspector, how-to dialog
+tests/                  vitest: state serialization, history, devices and export sizes
+```
+
+Every setting lives in one `WallpaperState` JSON object. Undo/redo snapshots it, the library stores it, and the renderer
+reads only from it. Randomness comes from the seed through sine-free hash functions, never from `Math.random` or time,
+so the same state renders the same image (the smoke test checks this on every CI run). Imported photos are copied into
+the user-data `images/` folder and the state keeps only their file id.
+
+HEIC export uses macOS's built-in `sips`; on Windows the option is disabled. The ZIP always holds PNGs.
+
+The app turns on Chromium's software WebGL fallback (`enable-unsafe-swiftshader`) so it still works in VMs and over
+remote desktop. "Unsafe" refers to running untrusted web content on it; this app loads only its own bundled page.
+
+## Signing and notarization (not done yet)
+
+Builds are unsigned. That works for testing but users will see warnings:
+
+- **macOS**: Gatekeeper blocks unsigned apps downloaded from the internet. Testers can right-click the app, choose
+  Open, then Open again (or System Settings, Privacy & Security, Open Anyway).
+- **Windows**: SmartScreen shows "Windows protected your PC". Testers click More info, then Run anyway.
+
+To ship properly:
+
+### macOS
+
+1. Join the Apple Developer Program (99 USD a year).
+2. Create a **Developer ID Application** certificate, export it as a `.p12` with a password.
+3. Create an app-specific password for your Apple ID (appleid.apple.com), and note your Team ID.
+4. In `electron-builder.yml`, under `mac`, remove `identity: null`, set `hardenedRuntime: true`, and add
+   `notarize: true`. Add an `entitlements.mac.plist` with `com.apple.security.cs.allow-jit` (V8 needs it under
+   the hardened runtime) and point `entitlements` and `entitlementsInherit` at it.
+5. In GitHub, add secrets and pass them as env vars to the macOS job:
+   `CSC_LINK` (the `.p12`, base64), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`.
+   Remove `CSC_IDENTITY_AUTO_DISCOVERY: false` from the workflow.
+
+electron-builder then signs, submits to Apple's notary service and staples the ticket to the `.dmg`.
+
+### Windows
+
+1. Buy a code-signing certificate. Since 2023 new OV/EV certificates live on a hardware token or a cloud HSM, so the
+   usual CI route is a cloud signing service (Azure Trusted Signing, DigiCert KeyLocker, SSL.com eSigner).
+2. Configure electron-builder's `win.signtoolOptions` (or `win.azureSignOptions` for Azure Trusted Signing) and add
+   the service's credentials as GitHub secrets.
+3. SmartScreen reputation builds up over downloads; an EV certificate skips most of that wait.
+
+## Privacy
+
+No network requests, no telemetry. Designs, imported photos and the library stay in the app's user-data folder
+(`~/Library/Application Support/Watch Wallpaper Studio` on macOS, `%APPDATA%\Watch Wallpaper Studio` on Windows).
