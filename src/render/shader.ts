@@ -373,30 +373,41 @@ float starlight(vec2 p) {
 // they sink into near-black, which leaves the top and bottom free for the time and complications.
 float ribbons(vec2 p) {
   float n = uLayers;
-  float bend = mix(0.0, 0.36, uShapeA);
-  float x = p.x - 0.1 * p.y + bend * sin(p.y * 1.3 + 0.9 + (h1(2.0) - 0.5) * 1.2);
-  float w = min(0.25, 1.45 / n);
-  float total = w * n;
-  float k = (x + total * 0.5) / w;
-  float inside = step(0.0, k) * step(k, n);
+  // Horizontal satin ribbons with a gentle wave, stacked in the middle of the screen.
+  float amp = mix(0.0, 0.13, uShapeA);
+  float ph = 0.2 + (h1(2.0) - 0.5) * 0.8;
+  float y = p.y + amp * sin(p.x * 2.1 + ph);
+  float w = min(0.19, 1.05 / n);
+  float H = w * n;
+  float cy = -0.15;
+  float k = (y - cy + H * 0.5) / w;
   float id = floor(k);
   float f = fract(k);
-  float bg = 0.035;
-  // The lit band: higher and a little taller towards the right, each ribbon slightly offset.
-  float c = 0.02 + 0.36 * x + (h1(3.0) - 0.5) * 0.12 + (hash12(vec2(id, uSeed)) - 0.5) * 0.06;
-  float hh = mix(0.15, 0.7, uShapeB);
-  float soft = 0.32;
-  float lit = smoothstep(c - hh - soft, c - hh + soft, p.y) * (1.0 - smoothstep(c + hh - soft, c + hh + soft, p.y));
-  float lvl = 0.78 + 0.2 * hash12(vec2(id, uSeed + 1.0));
-  float across = 0.8 + 0.2 * (1.0 - f) * (1.0 - f);
-  // Gaps: some ribbons sit tight, some leave a dark slot.
-  float gw = mix(0.06, 0.03, uSharp) * (0.7 + 1.6 * hash12(vec2(id, uSeed + 4.0)));
-  float crease = smoothstep(0.0, gw, f) * smoothstep(0.0, gw * 0.5, 1.0 - f);
-  // A fine bright line on some ribbon edges, like light catching a fold.
-  float edge = exp(-f * mix(28.0, 70.0, uSharp)) * step(0.45, hash12(vec2(id, uSeed + 7.0)));
-  float t = bg + lit * lvl * across * 0.86 + edge * lit * 0.12;
-  t *= mix(0.35, 1.0, crease);
-  return clamp(mix(bg + 0.015 * (1.0 - abs(p.y)), t, inside), 0.0, 1.0);
+  // Soft edge of the whole stack: antialiased, with a faint shadow instead of a hard cut.
+  float d = min(k, n - k) * w;
+  float aa = 0.006;
+  float inside = smoothstep(-aa, aa, d);
+  float bg = 0.03;
+  float shadow = (1.0 - inside) * exp(-max(-d, 0.0) * 18.0) * 0.03;
+  // The lit column: slanted, soft on the left, falls off quicker on the right.
+  float bw = mix(0.2, 0.6, uShapeB);
+  float jit = (hash12(vec2(id, uSeed)) - 0.5) * 0.02;
+  float lx = p.x + 0.35 * p.y - (h1(3.0) - 0.5) * 0.2 + jit;
+  float lit = smoothstep(-bw - 0.45, -bw + 0.3, lx) * (1.0 - smoothstep(bw - 0.02, bw + 0.16, lx));
+  float streak = exp(-pow((lx - 0.05) / (0.18 + 0.2 * uShapeB), 2.0));
+  float lvl = 0.82 + 0.16 * hash12(vec2(id, uSeed + 1.0));
+  // Outer ribbons a touch dimmer so the stack settles into the dark.
+  float rel = (id + 0.5) / n;
+  float outer = 1.0 - 0.18 * pow(abs(rel - 0.5) * 2.0, 3.0);
+  // Across one ribbon: brighter near the top edge, a little shade at the bottom fold.
+  float across = 0.82 + 0.18 * smoothstep(0.0, 0.7, 1.0 - f);
+  float gw = mix(0.1, 0.05, uSharp) * (0.6 + 1.2 * hash12(vec2(id, uSeed + 4.0)));
+  float crease = smoothstep(0.0, gw, f) * smoothstep(0.0, gw * 0.6, 1.0 - f);
+  float edge = exp(-(1.0 - f) * mix(30.0, 80.0, uSharp)) * step(0.4, hash12(vec2(id, uSeed + 7.0)));
+  float base = 0.085;
+  float t = base + lit * lvl * outer * across * (0.58 + 0.22 * streak) + edge * (0.05 + 0.25 * lit * streak);
+  t *= mix(0.4, 1.0, crease);
+  return clamp(mix(bg + shadow, t, inside), 0.0, 1.0);
 }
 
 vec2 toPattern(vec2 uv) {
