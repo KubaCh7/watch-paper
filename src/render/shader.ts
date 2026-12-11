@@ -380,11 +380,39 @@ float ribbons(vec2 p) {
   float w = min(0.19, 1.05 / n);
   float H = w * n;
   float cy = -0.15;
-  float k = (y - cy + H * 0.5) / w;
-  float id = floor(k);
-  float f = fract(k);
+  // Uneven ribbons: random widths, and each seam wanders on its own so gaps open and close.
+  float sumW = 0.0;
+  for (int i = 0; i < 9; i++) {
+    if (float(i) >= n) break;
+    sumW += 0.6 + 0.8 * hash12(vec2(float(i), uSeed + 11.0));
+  }
+  float seamAmp = mix(0.08, 0.24, uShapeA) * w;
+  float s0 = cy - H * 0.5;
+  float lo = s0;
+  float hi = lo;
+  float b0 = lo;
+  float acc = 0.0;
+  float id = -1.0;
+  for (int i = 0; i <= 9; i++) {
+    float fi = float(i);
+    if (fi > n) break;
+    float seam = s0 + acc / sumW * H;
+    if (i > 0 && fi < n) {
+      float r = hash12(vec2(fi, uSeed + 13.0));
+      seam += seamAmp * sin(p.x * (1.4 + 1.8 * r) + 6.28 * hash12(vec2(fi, uSeed + 17.0)));
+    }
+    if (i == 0) b0 = seam;
+    if (seam <= y) { lo = seam; id = fi; } else { hi = seam; break; }
+    hi = seam;
+    if (fi < n) acc += 0.6 + 0.8 * hash12(vec2(fi, uSeed + 11.0));
+  }
+  float top = s0 + H;
+  if (id >= n) { lo = top; hi = top + 1.0; }
+  if (id < 0.0) { hi = b0; lo = b0 - 1.0; }
+  float rw = max(hi - lo, 1e-4);
+  float f = (y - lo) / rw;
   // Soft edge of the whole stack: antialiased, with a faint shadow instead of a hard cut.
-  float d = min(k, n - k) * w;
+  float d = min(y - b0, top - y);
   float aa = 0.006;
   float inside = smoothstep(-aa, aa, d);
   float bg = 0.03;
@@ -401,9 +429,12 @@ float ribbons(vec2 p) {
   float outer = 1.0 - 0.18 * pow(abs(rel - 0.5) * 2.0, 3.0);
   // Across one ribbon: brighter near the top edge, a little shade at the bottom fold.
   float across = 0.82 + 0.18 * smoothstep(0.0, 0.7, 1.0 - f);
-  float gw = mix(0.1, 0.05, uSharp) * (0.6 + 1.2 * hash12(vec2(id, uSeed + 4.0)));
-  float crease = smoothstep(0.0, gw, f) * smoothstep(0.0, gw * 0.6, 1.0 - f);
-  float edge = exp(-(1.0 - f) * mix(30.0, 80.0, uSharp)) * step(0.4, hash12(vec2(id, uSeed + 7.0)));
+  float gr = hash12(vec2(id, uSeed + 4.0));
+  float gw = mix(0.016, 0.008, uSharp) * (0.3 + 2.4 * gr * gr);
+  float dLo = y - lo;
+  float dHi = hi - y;
+  float crease = smoothstep(0.0, gw, dLo) * smoothstep(0.0, gw * 0.5, dHi);
+  float edge = exp(-dHi * mix(160.0, 420.0, uSharp)) * step(0.4, hash12(vec2(id, uSeed + 7.0)));
   float base = 0.085;
   float t = base + lit * lvl * outer * across * (0.58 + 0.22 * streak) + edge * (0.05 + 0.25 * lit * streak);
   t *= mix(0.4, 1.0, crease);
