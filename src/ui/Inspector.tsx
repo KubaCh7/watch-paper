@@ -141,6 +141,21 @@ function StyleTab() {
                 onChange={(v) => update((s) => ({ ...s, layout: { ...s.layout, gapSide: v } }))}
                 options={GAP_SIDES.map((side) => ({ value: side, label: GAP_SIDE_NAMES[side], disabled: state.layout.gap === 0 }))}
               />
+              {state.layout.gaps.slice(0, state.layout.layers - 1).map((v, i) => (
+                <Slider
+                  key={i}
+                  label={i === 0 ? 'Gap 1 (top)' : `Gap ${i + 1}`}
+                  value={v}
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  format={(x) => `${Math.round(x * 200)}%`}
+                  disabled={state.layout.gap === 0}
+                  onChange={(x) =>
+                    update((s) => ({ ...s, layout: { ...s.layout, gaps: s.layout.gaps.map((g, j) => (j === i ? x : g)) } }), `layout-gap-${i}`)
+                  }
+                />
+              ))}
             </>
           )}
         </Section>

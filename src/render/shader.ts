@@ -40,6 +40,7 @@ uniform float uShapeB;
 uniform float uLayers;
 uniform float uGap;
 uniform float uGapSide;
+uniform float uGaps[8];
 uniform vec2 uFlip;
 uniform float uGlow;
 uniform float uSrcOn;
@@ -379,8 +380,9 @@ float ribbons(vec2 p) {
   float amp = mix(0.0, 0.13, uShapeA);
   float ph = 0.2 + (h1(2.0) - 0.5) * 0.8;
   float y = p.y + amp * sin(p.x * 2.1 + ph);
-  float w = min(0.19, 1.05 / n);
-  float H = w * n;
+  // The stack keeps its height: fewer ribbons means wider ribbons.
+  float H = 1.0;
+  float w = H / n;
   float cy = -0.15;
   // Uneven ribbons: random widths, and each seam wanders on its own so gaps open and close.
   float sumW = 0.0;
@@ -437,9 +439,12 @@ float ribbons(vec2 p) {
   float dHi = hi - y;
   // User spacing: an open dark slot at every inner seam, optionally fanning wider to one side.
   float fan = uGapSide < 0.5 ? 1.0 : clamp(1.0 + 2.2 * (uGapSide < 1.5 ? -p.x : p.x), 0.0, 3.0);
-  float g = uGap * 0.45 * w * fan * (0.75 + 0.5 * hash12(vec2(id, uSeed + 19.0)));
-  float gLo = id > 0.0 ? g * 0.5 : 0.0;
-  float gHi = id < n - 1.0 ? g * 0.5 : 0.0;
+  // Each gap has its own multiplier; uGaps is ordered top gap first.
+  float g = uGap * 0.09 * fan;
+  int ii = int(id);
+  int nn = int(n);
+  float gLo = id > 0.0 ? g * uGaps[clamp(nn - 1 - ii, 0, 7)] : 0.0;
+  float gHi = id < n - 1.0 ? g * uGaps[clamp(nn - 2 - ii, 0, 7)] : 0.0;
   dLo -= gLo;
   dHi -= gHi;
   float solid = smoothstep(-aa, aa, dLo) * smoothstep(-aa, aa, dHi);

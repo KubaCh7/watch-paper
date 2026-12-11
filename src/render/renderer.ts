@@ -130,6 +130,7 @@ export class Renderer {
     gl.uniform1f(this.u('uShapeB'), state.shape.b);
     gl.uniform1f(this.u('uLayers'), state.layout.layers);
     gl.uniform1f(this.u('uGap'), state.layout.gap);
+    gl.uniform1fv(this.u('uGaps[0]'), new Float32Array(state.layout.gaps));
     gl.uniform1f(this.u('uGapSide'), GAP_SIDES.indexOf(state.layout.gapSide));
     gl.uniform2f(this.u('uFlip'), state.layout.flipX ? -1 : 1, state.layout.flipY ? -1 : 1);
     gl.uniform1f(this.u('uGlow'), state.light.glow);

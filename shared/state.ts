@@ -95,6 +95,7 @@ export interface WallpaperState {
     overlay: OverlayId;
     gap: number; // 0..1, space between ribbons
     gapSide: GapSide; // which side the gaps widen towards
+    gaps: number[]; // 8 per-gap multipliers 0..1 (0.5 = as set by gap), top gap first
   };
   light: {
     angle: number; // degrees 0..360, direction the shading light comes from
@@ -140,7 +141,7 @@ export const DEFAULT_STATE: WallpaperState = {
   palette: 'glacier',
   customColors: ['#0b1d2a', '#2f8f9d', '#f2e9d8'],
   shape: { a: 0.5, b: 0.5 },
-  layout: { scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false, layers: 5, overlay: 'time-top', gap: 0.15, gapSide: 'even' },
+  layout: { scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false, layers: 5, overlay: 'time-top', gap: 0.15, gapSide: 'even', gaps: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5] },
   light: {
     angle: 135, strength: 0.5, contrast: 0.5, gloss: 0.3, glow: 0.2,
     source: { on: false, mode: 'bloom', intensity: 0.5, spread: 0.5, color: '#ffffff', warmth: 0.5, x: 0.7, y: 0.25 },
@@ -198,6 +199,7 @@ export function normalizeState(input: unknown): WallpaperState {
       overlay: oneOf(layout.overlay, OVERLAY_IDS, d.layout.overlay),
       gap: clamp(layout.gap, 0, 1, d.layout.gap),
       gapSide: oneOf(layout.gapSide, GAP_SIDES, d.layout.gapSide),
+      gaps: d.layout.gaps.map((v, i) => clamp(Array.isArray(layout.gaps) ? layout.gaps[i] : undefined, 0, 1, v)),
     },
     light: {
       angle: clamp(light.angle, 0, 360, d.light.angle),
@@ -297,6 +299,7 @@ export function shuffleState(s: WallpaperState, random: () => number = Math.rand
       scale: r(0.8, 1.6), offsetX: r(-0.3, 0.3), offsetY: r(-0.3, 0.3), rotation: Math.round(r(-45, 45, 0)),
       flipX: random() < 0.5, flipY: false, layers: 3 + Math.floor(random() * 5),
       gap: r(0, 0.5), gapSide: GAP_SIDES[Math.floor(random() * GAP_SIDES.length)],
+      gaps: s.layout.gaps.map(() => r(0.2, 0.8)),
     },
     light: {
       angle: Math.round(r(0, 360, 0)), strength: r(0.3, 0.8), contrast: r(0.4, 0.7), gloss: r(0.1, 0.7), glow: r(0, 0.5),
