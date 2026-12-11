@@ -369,6 +369,29 @@ float starlight(vec2 p) {
   return clamp(t, 0.0, 1.0);
 }
 
+// Tall satin ribbons side by side, lit by a soft band of light across the middle.
+float ribbons(vec2 p) {
+  p = rot((h1(1.0) - 0.5) * 0.25) * p;
+  float bend = mix(0.04, 0.42, uShapeA);
+  float x = p.x + bend * sin(p.y * 0.85 + S.x) + bend * 0.35 * sin(p.y * 2.0 + S.y);
+  float n = uLayers;
+  float w = 1.75 / n;
+  float k = x / w + 0.5 * n;
+  float id = floor(k);
+  float f = fract(k);
+  float lvl = (0.6 + 0.35 * hash12(vec2(id, uSeed))) * (1.0 - 0.75 * smoothstep(0.45, 1.25, abs(x)));
+  // The light band runs across the ribbons at a slight slant and sits a little differently on each one.
+  float c = (h1(2.0) - 0.5) * 0.5 - x * 0.3 + (hash12(vec2(id, uSeed + 3.0)) - 0.5) * 0.12;
+  float band = mix(0.22, 0.95, uShapeB);
+  float lit = exp(-pow((p.y - c) / band, 2.0));
+  float gw = mix(0.06, 0.02, uSharp);
+  float crease = smoothstep(0.0, gw, f) * smoothstep(0.0, gw * 0.6, 1.0 - f);
+  float sheen = exp(-f * mix(18.0, 40.0, uSharp)) + 0.5 * exp(-abs(f - 0.62) * 25.0) * hash12(vec2(id, 9.0));
+  float t = 0.05 + lvl * (0.1 + 0.6 * lit) + 0.14 * sheen * lit * lvl;
+  t *= 1.0 - 0.3 * smoothstep(0.65, 1.0, f); // each ribbon falls into the shadow of the next
+  return clamp(t * mix(0.35, 1.0, crease), 0.0, 1.0);
+}
+
 vec2 toPattern(vec2 uv) {
   float aspect = uRes.x / uRes.y;
   vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 2.0; // y up, height = 2
@@ -405,7 +428,8 @@ float field(vec2 p) {
   if (st == 8) return bloom(p);
   if (st == 9) return facets(p);
   if (st == 10) return ripples(p);
-  return starlight(p);
+  if (st == 11) return starlight(p);
+  return ribbons(p);
 }
 
 vec3 ramp(float t) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { askSignIn, cloudEnabled, listPublished, myLikes, onFeedChanged, setLike, unpublish, useAccount, type Published } from '../cloud';
 import { getDevice } from '../../shared/devices';
-import { PRESETS, type Preset } from '../../shared/presets';
+import { FEATURED, FEATURED_AUTHOR, PRESETS, type Preset } from '../../shared/presets';
 import { PALETTES, STYLE_NAMES, type WallpaperState } from '../../shared/state';
 import { useStore } from '../store';
 import { Segmented, Switch } from './controls';
@@ -47,7 +47,7 @@ export function Library({ onPicked, onExportPreset, busy }: { onPicked?: () => v
         />
         <div className="subfilter" role="radiogroup" aria-label={gallery ? 'Gallery' : 'Mine'}>
           {(gallery
-            ? [['presets', 'Presets'], ...(cloudEnabled ? [['users', 'From users']] : [])]
+            ? [['presets', 'Presets'], ['users', 'From users']]
             : [['all', 'All'], ['fav', `Favourites ${favCount}`]]
           ).map(([v, label]) => (
             <button key={v} type="button" role="radio" aria-checked={filter === v} className="chip" onClick={() => setFilter(v as View)}>
@@ -226,7 +226,7 @@ function PresetList({ onPicked, onExport, busy }: ListProps) {
 }
 
 function CommunityList({ onPicked, onExport, busy }: ListProps) {
-  const { openPreset, currentPresetId, state } = useStore();
+  const { openPreset, currentPresetId, state, library, togglePresetFavorite } = useStore();
   const account = useAccount();
   const [onlyMine, setOnlyMine] = useState(false);
   const [rows, setRows] = useState<Published[] | null>(null);
@@ -237,6 +237,7 @@ function CommunityList({ onPicked, onExport, busy }: ListProps) {
 
   useEffect(() => onFeedChanged(() => setTick((t) => t + 1)), []);
   useEffect(() => {
+    if (!cloudEnabled) return;
     let alive = true;
     setError(null);
     listPublished({ mine: mineOnly })
@@ -281,6 +282,23 @@ function CommunityList({ onPicked, onExport, busy }: ListProps) {
     }
   };
 
+  const featured = onlyMine ? [] : FEATURED.map((p) => {
+    const fav = library.some((e) => e.presetId === p.id && e.favorite);
+    return (
+      <WallpaperCard
+        key={p.id}
+        title={p.name}
+        sub={`by ${FEATURED_AUTHOR}`}
+        state={p.state}
+        current={currentPresetId === p.id}
+        busy={busy}
+        onOpen={() => (openPreset(p), onPicked?.())}
+        onDownload={() => onExport(withMine(p.state, state))}
+        heart={{ pressed: fav, label: fav ? `Remove ${p.name} from favourites` : `Add ${p.name} to favourites`, onToggle: () => togglePresetFavorite(p) }}
+      />
+    );
+  });
+
   return (
     <>
       {account && (
@@ -289,19 +307,11 @@ function CommunityList({ onPicked, onExport, busy }: ListProps) {
         </div>
       )}
       {error && <p className="form-error lib-error" role="alert">{error}</p>}
-      {rows === null ? (
-        <ul className="preset-list" aria-busy="true" aria-label="Loading">
-          {[0, 1].map((i) => <li key={i} className="preset-card preset-skeleton" />)}
-        </ul>
-      ) : rows.length === 0 ? (
-        <div className="empty">
-          <p>{mineOnly ? 'You have not published anything yet.' : 'Nothing published yet.'}</p>
-          <p className="muted">Make a wallpaper, then use Publish under Export. {account ? '' : 'You need an account for that.'}</p>
-          {!account && <button type="button" className="btn btn-secondary" onClick={askSignIn}>Sign in or create an account</button>}
-        </div>
-      ) : (
-        <ul className="preset-list" aria-label="Wallpapers from users">
-          {rows.map((p) => {
+      <ul className="preset-list" aria-label="Wallpapers from users" aria-busy={cloudEnabled && rows === null}>
+        {featured}
+        {cloudEnabled && rows === null && [0, 1].map((i) => <li key={`s${i}`} className="preset-card preset-skeleton" />)}
+        {cloudEnabled &&
+          rows?.map((p) => {
             const on = liked.has(p.id);
             return (
               <WallpaperCard
@@ -318,8 +328,21 @@ function CommunityList({ onPicked, onExport, busy }: ListProps) {
               />
             );
           })}
-        </ul>
-      )}
+        <li className="feed-note">
+          {!cloudEnabled ? (
+            <p className="muted">Publishing your own wallpapers here arrives with accounts.</p>
+          ) : rows && rows.length === 0 && mineOnly ? (
+            <p className="muted">You have not published anything yet. Use Publish under Export.</p>
+          ) : !account ? (
+            <>
+              <p className="muted">Have one to share? Publish it from under Export; it needs an account.</p>
+              <button type="button" className="btn btn-secondary" onClick={askSignIn}>Sign in or create an account</button>
+            </>
+          ) : (
+            <p className="muted">Click any card to open it and make it yours; Publish under Export puts it here.</p>
+          )}
+        </li>
+      </ul>
     </>
   );
 }

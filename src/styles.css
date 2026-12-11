@@ -493,3 +493,4 @@ html[data-platform='darwin'] .topbar { padding-left: 84px; }
 }
 .input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .form-error { color: var(--negative); font-size: 13px; }
+.feed-note { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 8px; font-size: var(--fs-small); }

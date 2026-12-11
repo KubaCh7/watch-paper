@@ -24,7 +24,7 @@ function preset(id: string, name: string, p: Partial2<WallpaperState>): Preset {
 }
 
 export const PRESETS: Preset[] = [
-  preset('graphite-silk', 'Graphite Silk', {
+  preset('graphite-satin', 'Graphite Satin', {
     style: 'silk', seed: 12, palette: 'graphite', shape: { a: 0.35, b: 0.62 },
     layout: { rotation: -8 }, light: { angle: 120, strength: 0.75, contrast: 0.68, gloss: 0.75, glow: 0.1 },
     finish: { grain: 0.05, vignette: 0.35, oled: 0.35, sharpness: 0.7 },
@@ -91,6 +91,36 @@ export const PRESETS: Preset[] = [
   }),
 ];
 
+/** Featured in Gallery, From users: made by the studio, shown with that byline, never as someone else's. */
+export const FEATURED_AUTHOR = 'Studio';
+export const FEATURED: Preset[] = [
+  preset('graphite-silk', 'Graphite Silk', {
+    style: 'ribbons', seed: 8, palette: 'steel', shape: { a: 0.45, b: 0.45 }, layout: { layers: 5, overlay: 'time-top' },
+    light: { angle: 90, strength: 0.45, contrast: 0.55, gloss: 0.55, glow: 0.15 },
+    finish: { grain: 0.04, vignette: 0.3, oled: 0.3, sharpness: 0.75 },
+  }),
+  preset('midnight-ribbons', 'Midnight Ribbons', {
+    style: 'ribbons', seed: 21, palette: 'indigo', shape: { a: 0.6, b: 0.35 }, layout: { layers: 6 },
+    light: { strength: 0.45, contrast: 0.55, gloss: 0.5, glow: 0.25 }, finish: { grain: 0.04, sharpness: 0.75 },
+  }),
+  preset('ultraviolet-ribbons', 'Ultraviolet Ribbons', {
+    style: 'ribbons', seed: 33, palette: 'ultraviolet', shape: { a: 0.35, b: 0.5 }, layout: { layers: 4 },
+    light: { strength: 0.45, contrast: 0.55, gloss: 0.5, glow: 0.3 }, finish: { sharpness: 0.7 },
+  }),
+  preset('ember-ribbons', 'Ember Ribbons', {
+    style: 'ribbons', seed: 46, palette: 'ember', shape: { a: 0.55, b: 0.4 }, layout: { layers: 5, rotation: -12 },
+    light: { strength: 0.45, contrast: 0.55, gloss: 0.45, glow: 0.2 }, finish: { sharpness: 0.75 },
+  }),
+  preset('glacier-ribbons', 'Glacier Ribbons', {
+    style: 'ribbons', seed: 57, palette: 'glacier', shape: { a: 0.3, b: 0.55 }, layout: { layers: 6 },
+    light: { strength: 0.45, contrast: 0.52, gloss: 0.5, glow: 0.15 }, finish: { sharpness: 0.75 },
+  }),
+  preset('rose-ribbons', 'Rose Ribbons', {
+    style: 'ribbons', seed: 64, palette: 'rose', shape: { a: 0.5, b: 0.45 }, layout: { layers: 5, rotation: 10 },
+    light: { strength: 0.45, contrast: 0.55, gloss: 0.5, glow: 0.2 }, finish: { sharpness: 0.75 },
+  }),
+];
+
 export function getPreset(id: string): Preset | undefined {
-  return PRESETS.find((p) => p.id === id);
+  return PRESETS.find((p) => p.id === id) ?? FEATURED.find((p) => p.id === id);
 }

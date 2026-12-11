@@ -30,7 +30,7 @@ Microsoft yet, so the first launch shows a warning; see [First launch](#first-la
 
 ## Features
 
-- 12 procedural patterns (Aurora, Dunes, Orbit, Eclipse, Contour, Prism, Abstraction, Silk, Bloom, Facets, Ripples,
+- 13 procedural patterns (Aurora, Dunes, Orbit, Eclipse, Contour, Prism, Abstraction, Silk, Bloom, Facets, Ripples, Ribbons,
   Starlight), each a WebGL2 shader, fully deterministic from its seed (1-99). Every pattern has two shape controls of
   its own (Silk: flow and fold width, Bloom: petals and petal width, Orbit: ring spacing and planet size, ...).
 - Color: 9 palettes (Ultraviolet, Glacier, Rose, Ember, Moss, Graphite, Indigo, Desert, Mono) plus custom colours

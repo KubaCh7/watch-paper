@@ -2,14 +2,14 @@ import { DEVICES, type DeviceId, type ExportScale } from './devices';
 
 export const STYLE_IDS = [
   'aurora', 'dunes', 'orbit', 'eclipse', 'contour', 'prism',
-  'abstraction', 'silk', 'bloom', 'facets', 'ripples', 'starlight',
+  'abstraction', 'silk', 'bloom', 'facets', 'ripples', 'starlight', 'ribbons',
 ] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 export const STYLE_NAMES: Record<StyleId, string> = {
   aurora: 'Aurora', dunes: 'Dunes', orbit: 'Orbit', eclipse: 'Eclipse', contour: 'Contour',
   prism: 'Prism', abstraction: 'Abstraction', silk: 'Silk', bloom: 'Bloom', facets: 'Facets',
-  ripples: 'Ripples', starlight: 'Starlight',
+  ripples: 'Ripples', starlight: 'Starlight', ribbons: 'Ribbons',
 };
 
 /** Index used by the shader to pick the pattern. Keep in sync with render/shader.ts. */
@@ -17,12 +17,13 @@ export function styleIndex(id: StyleId): number {
   return STYLE_IDS.indexOf(id);
 }
 
-export const PALETTE_IDS = ['ultraviolet', 'glacier', 'rose', 'ember', 'moss', 'graphite', 'indigo', 'desert', 'mono'] as const;
+export const PALETTE_IDS = ['ultraviolet', 'glacier', 'rose', 'ember', 'moss', 'graphite', 'steel', 'indigo', 'desert', 'mono'] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 
 /** Five stops, darkest first. The darkest stop is what calm zones fall back to. */
 export const PALETTES: Record<PaletteId, { name: string; stops: string[] }> = {
   ultraviolet: { name: 'Ultraviolet', stops: ['#120a33', '#3a1785', '#8a34d6', '#e45fc8', '#8fe3f5'] },
+  steel: { name: 'Steel', stops: ['#090c11', '#1a2029', '#465160', '#9aa4b3', '#dde3ec'] },
   graphite: { name: 'Graphite', stops: ['#0c0e11', '#2a2f36', '#5d656f', '#aab2bb', '#f0f2f5'] },
   glacier: { name: 'Glacier', stops: ['#0a2240', '#1e5f8c', '#6cb2da', '#c2e7f6', '#f7fcff'] },
   desert: { name: 'Desert', stops: ['#24140d', '#5a3420', '#9a6a4b', '#d8b393', '#f6e9db'] },
@@ -47,10 +48,11 @@ export const SHAPE_LABELS: Record<StyleId, [string, string]> = {
   facets: ['Points', 'Depth'],
   ripples: ['Frequency', 'Line width'],
   starlight: ['Density', 'Sparkle'],
+  ribbons: ['Curve', 'Light band'],
 };
 
 /** Patterns whose detail follows layout.layers (sheets, ribbons, rings, petal rows, beam bands, wave sources). */
-export const LAYER_STYLES: readonly StyleId[] = ['aurora', 'dunes', 'orbit', 'prism', 'abstraction', 'bloom', 'ripples'];
+export const LAYER_STYLES: readonly StyleId[] = ['aurora', 'dunes', 'orbit', 'prism', 'abstraction', 'bloom', 'ripples', 'ribbons'];
 
 export const LIGHT_MODES = ['bloom', 'spot', 'rim'] as const;
 export type LightMode = (typeof LIGHT_MODES)[number];
