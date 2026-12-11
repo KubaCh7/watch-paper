@@ -2,14 +2,14 @@ import { DEVICES, type DeviceId, type ExportScale } from './devices';
 
 export const STYLE_IDS = [
   'aurora', 'dunes', 'orbit', 'eclipse', 'contour', 'prism',
-  'abstraction', 'silk', 'bloom', 'facets', 'ripples', 'starlight', 'ribbons',
+  'abstraction', 'silk', 'bloom', 'facets', 'ripples', 'starlight', 'ribbons', 'satin',
 ] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 export const STYLE_NAMES: Record<StyleId, string> = {
   aurora: 'Aurora', dunes: 'Dunes', orbit: 'Orbit', eclipse: 'Eclipse', contour: 'Contour',
   prism: 'Prism', abstraction: 'Abstraction', silk: 'Silk', bloom: 'Bloom', facets: 'Facets',
-  ripples: 'Ripples', starlight: 'Starlight', ribbons: 'Ribbons',
+  ripples: 'Ripples', starlight: 'Starlight', ribbons: 'Ribbons', satin: 'Satin',
 };
 
 /** Index used by the shader to pick the pattern. Keep in sync with render/shader.ts. */
@@ -17,7 +17,7 @@ export function styleIndex(id: StyleId): number {
   return STYLE_IDS.indexOf(id);
 }
 
-export const PALETTE_IDS = ['ultraviolet', 'glacier', 'rose', 'ember', 'moss', 'graphite', 'steel', 'indigo', 'desert', 'mono'] as const;
+export const PALETTE_IDS = ['ultraviolet', 'glacier', 'rose', 'ember', 'moss', 'graphite', 'steel', 'indigo', 'desert', 'mono', 'satin'] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 
 /** Five stops, darkest first. The darkest stop is what calm zones fall back to. */
@@ -31,6 +31,7 @@ export const PALETTES: Record<PaletteId, { name: string; stops: string[] }> = {
   ember: { name: 'Ember', stops: ['#260909', '#6b1a17', '#b8432c', '#ee8b5f', '#ffdcbc'] },
   mono: { name: 'Mono', stops: ['#050505', '#2b2b2b', '#646464', '#b0b0b0', '#f5f5f5'] },
   indigo: { name: 'Indigo', stops: ['#0b0b2e', '#22237a', '#4a4fd1', '#8f95f5', '#dfe2ff'] },
+  satin: { name: 'Satin', stops: ['#06090d', '#11171e', '#2a3038', '#8d96a2', '#c9d0da'] },
   rose: { name: 'Rose', stops: ['#2a0b18', '#6e1f43', '#c0587a', '#eea0b4', '#fde4ea'] },
 };
 
@@ -49,6 +50,7 @@ export const SHAPE_LABELS: Record<StyleId, [string, string]> = {
   ripples: ['Frequency', 'Line width'],
   starlight: ['Density', 'Sparkle'],
   ribbons: ['Curve', 'Light band'],
+  satin: ['Curve', 'Light band'],
 };
 
 /** Patterns whose detail follows layout.layers (sheets, ribbons, rings, petal rows, beam bands, wave sources). */

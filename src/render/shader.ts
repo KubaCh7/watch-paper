@@ -458,6 +458,67 @@ float ribbons(vec2 p) {
   return clamp(mix(bg + shadow, t, inside), 0.0, 1.0);
 }
 
+// A replica of one satin wallpaper, measured in its own 2000 x 1125 pixel space.
+float satinSeam(float X, float y0, float a, float r) {
+  float cc = mix(0.0, 2.0, uShapeA);
+  return y0 + a * cc * smoothstep(250.0, 1550.0, X) - r * cc * smoothstep(1600.0, 2050.0, X);
+}
+float below(float s, float Y, float aa) { return smoothstep(s - aa, s + aa, Y); }
+float satin(vec2 p) {
+  float X = 1010.0 + p.x * 900.0;
+  float Y = 562.5 - p.y * 562.5;
+  float aa = max(fwidth(Y), 0.6);
+  float s0 = satinSeam(X, 75.0, 95.0, 70.0);
+  float s1 = satinSeam(X, 268.0, 90.0, 0.0);
+  float s2 = satinSeam(X, 450.0, 98.0, 0.0);
+  float s3 = satinSeam(X, 625.0, 115.0, 0.0);
+  float s4 = satinSeam(X, 772.0, 135.0, 25.0);
+  float s5 = satinSeam(X, 912.0, 148.0, 0.0);
+
+  // Work in the reference's brightness (0-255), measured along the lit column.
+  float bw = mix(0.6, 1.4, uShapeB);
+  float lx = clamp((X - 1000.0 + 700.0 * bw) / (700.0 * bw), 0.0, 1.0);
+  float left = pow(lx, 1.6) * (1.0 - 0.1 * clamp((Y - 180.0) / 700.0, 0.0, 1.0));
+  float rx = X + 0.17 * (Y - 380.0);
+  float right = 1.0 - smoothstep(1000.0 + 150.0 * bw, 1000.0 + 760.0 * bw, rx);
+  float lit = left * right;
+  float rib = 17.0 + 150.0 * lit;
+  float bgL = 38.0 + 4.0 * smoothstep(0.0, 2000.0, X) - 3.0 * smoothstep(0.0, 80.0, Y);
+  float L = mix(bgL, rib, below(s0, Y, aa));
+
+  // Upper seams only start a sixth of the way in; below each, a short cast shadow.
+  float vis = smoothstep(300.0, 380.0, X);
+  L *= 1.0 - vis * 0.22 * below(s1, Y, aa) * exp(-max(Y - s1, 0.0) / 22.0);
+  L *= 1.0 - vis * 0.22 * below(s2, Y, aa) * exp(-max(Y - s2, 0.0) / 22.0);
+  L *= 1.0 - 0.18 * below(s3, Y, aa) * exp(-max(Y - s3, 0.0) / 26.0);
+  // Thin fold highlights just under the upper seams, in the light.
+  float mid = exp(-pow((X - 1000.0) / 270.0, 2.0));
+  L += 45.0 * lit * mid * exp(-pow((Y - (s1 + 25.0 + 0.03 * (X - 1000.0))) / 4.5, 2.0));
+  L += 30.0 * lit * mid * exp(-pow((Y - (s2 + 12.0)) / 3.5, 2.0));
+
+  // Dark gaps: hairlines on the left, opening up to the right.
+  float g3 = 2.0 + 8.0 * smoothstep(500.0, 1600.0, X);
+  L = mix(L, 10.0 + 8.0 * lit, below(s3 - 1.0, Y, aa) * (1.0 - below(s3 + g3, Y, aa)));
+  float g4 = 4.0 + 24.0 * smoothstep(500.0, 1700.0, X);
+  L = mix(L, 9.0 + 6.0 * lit, below(s4, Y, aa) * (1.0 - below(s4 + g4, Y, aa)));
+  L += 25.0 * lit * exp(-pow((Y - (s4 + g4 + 3.0)) / 2.5, 2.0));
+  L *= 1.0 - 0.15 * below(s4 + g4, Y, aa) * exp(-max(Y - s4 - g4, 0.0) / 30.0);
+
+  // Below the last seam: a dark ribbon with only a trace of the light.
+  float g5 = 5.0;
+  float bottom = 20.0 + 10.0 * smoothstep(700.0, 1600.0, X) + 12.0 * lit;
+  L = mix(L, 11.0, below(s5, Y, aa) * (1.0 - below(s5 + g5, Y, aa)));
+  L = mix(L, bottom, below(s5 + g5, Y, aa));
+
+  // Back to a palette position: invert the Satin ramp (stop brightness 9, 20, 46, 150, 208).
+  float t;
+  if (L < 20.0) t = 0.25 * clamp((L - 9.0) / 11.0, 0.0, 1.0);
+  else if (L < 46.0) t = 0.25 + 0.25 * (L - 20.0) / 26.0;
+  else if (L < 150.0) t = 0.5 + 0.25 * (L - 46.0) / 104.0;
+  else t = 0.75 + 0.25 * (L - 150.0) / 58.0;
+  return clamp(t, 0.0, 1.0);
+}
+
 vec2 toPattern(vec2 uv) {
   float aspect = uRes.x / uRes.y;
   vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 2.0; // y up, height = 2
@@ -495,7 +556,8 @@ float field(vec2 p) {
   if (st == 9) return facets(p);
   if (st == 10) return ripples(p);
   if (st == 11) return starlight(p);
-  return ribbons(p);
+  if (st == 12) return ribbons(p);
+  return satin(p);
 }
 
 vec3 ramp(float t) {
@@ -540,7 +602,8 @@ void main() {
   float hy = field(toPattern(uv + vec2(0.0, 1.0 / uRes.y)));
 
   float k = pow(3.0, (uContrast - 0.5) * 2.0);
-  float calm = calmMask(uvd);
+  // The satin replica keeps its tones exactly, no calm zones.
+  float calm = int(uStyle + 0.5) == 13 ? 0.0 : calmMask(uvd);
 
   vec3 col;
   if (uUseImage > 0.5) {

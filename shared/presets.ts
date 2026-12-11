@@ -94,6 +94,11 @@ export const PRESETS: Preset[] = [
 /** Featured in Gallery, From users: made by the studio, shown with that byline, never as someone else's. */
 export const FEATURED_AUTHOR = 'Studio';
 export const FEATURED: Preset[] = [
+  preset('satin-waves', 'Satin Waves', {
+    style: 'satin', seed: 1, palette: 'satin', shape: { a: 0.5, b: 0.5 }, layout: { overlay: 'time-top' },
+    light: { angle: 90, strength: 0, contrast: 0.5, gloss: 0, glow: 0 },
+    finish: { grain: 0.015, vignette: 0, oled: 0, sharpness: 0.8 },
+  }),
   preset('graphite-silk', 'Graphite Silk', {
     style: 'ribbons', seed: 8, palette: 'steel', shape: { a: 0.6, b: 0.32 }, layout: { layers: 5, overlay: 'time-top' },
     light: { angle: 90, strength: 0.3, contrast: 0.5, gloss: 0.25, glow: 0.08 },
