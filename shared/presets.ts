@@ -95,9 +95,9 @@ export const PRESETS: Preset[] = [
 export const FEATURED_AUTHOR = 'Studio';
 export const FEATURED: Preset[] = [
   preset('graphite-silk', 'Graphite Silk', {
-    style: 'ribbons', seed: 8, palette: 'steel', shape: { a: 0.45, b: 0.45 }, layout: { layers: 5, overlay: 'time-top' },
-    light: { angle: 90, strength: 0.45, contrast: 0.55, gloss: 0.55, glow: 0.15 },
-    finish: { grain: 0.04, vignette: 0.3, oled: 0.3, sharpness: 0.75 },
+    style: 'ribbons', seed: 8, palette: 'steel', shape: { a: 0.6, b: 0.32 }, layout: { layers: 5, overlay: 'time-top' },
+    light: { angle: 90, strength: 0.3, contrast: 0.5, gloss: 0.25, glow: 0.08 },
+    finish: { grain: 0.03, vignette: 0.15, oled: 0.25, sharpness: 0.75 },
   }),
   preset('midnight-ribbons', 'Midnight Ribbons', {
     style: 'ribbons', seed: 21, palette: 'indigo', shape: { a: 0.6, b: 0.35 }, layout: { layers: 6 },

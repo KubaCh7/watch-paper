@@ -114,6 +114,16 @@ function StyleTab() {
         >
           <Slider label={labelA} value={state.shape.a} min={0} max={1} step={0.01} onChange={(v) => setShape('a', v)} format={pct} />
           <Slider label={labelB} value={state.shape.b} min={0} max={1} step={0.01} onChange={(v) => setShape('b', v)} format={pct} />
+          {LAYER_STYLES.includes(state.style) && (
+            <Slider
+              label={state.style === 'ribbons' ? 'Ribbons' : 'Layers'}
+              value={state.layout.layers}
+              min={2}
+              max={9}
+              step={1}
+              onChange={(v) => update((s) => ({ ...s, layout: { ...s.layout, layers: v } }), 'layout-layers')}
+            />
+          )}
         </Section>
       )}
       <Section title="Variation">
