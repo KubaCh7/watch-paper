@@ -1,5 +1,5 @@
 import { getDevice, type DeviceId } from '../../shared/devices';
-import { hexToRgb, resolveStops, styleIndex, LEAK_SIDES, LIGHT_MODES, OVERLAY_IDS, type WallpaperState } from '../../shared/state';
+import { hexToRgb, resolveStops, styleIndex, GAP_SIDES, LEAK_SIDES, LIGHT_MODES, OVERLAY_IDS, type WallpaperState } from '../../shared/state';
 import { FRAG, VERT } from './shader';
 
 export class WebGLUnavailableError extends Error {}
@@ -129,6 +129,8 @@ export class Renderer {
     gl.uniform1f(this.u('uShapeA'), state.shape.a);
     gl.uniform1f(this.u('uShapeB'), state.shape.b);
     gl.uniform1f(this.u('uLayers'), state.layout.layers);
+    gl.uniform1f(this.u('uGap'), state.layout.gap);
+    gl.uniform1f(this.u('uGapSide'), GAP_SIDES.indexOf(state.layout.gapSide));
     gl.uniform2f(this.u('uFlip'), state.layout.flipX ? -1 : 1, state.layout.flipY ? -1 : 1);
     gl.uniform1f(this.u('uGlow'), state.light.glow);
     gl.uniform1f(this.u('uSrcOn'), src.on ? 1 : 0);

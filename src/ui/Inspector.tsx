@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { DEVICES, exportSize, getDevice } from '../../shared/devices';
 import {
-  DEFAULT_STATE, LAYER_STYLES, LEAK_SIDES, LIGHT_MODES, OVERLAY_IDS, OVERLAY_NAMES, PALETTE_IDS, PALETTES, SHAPE_LABELS,
-  STYLE_IDS, STYLE_NAMES, mixHex, type LeakSide, type LightMode, type OverlayId, type WallpaperState,
+  DEFAULT_STATE, GAP_SIDES, LAYER_STYLES, LEAK_SIDES, LIGHT_MODES, OVERLAY_IDS, OVERLAY_NAMES, PALETTE_IDS, PALETTES, SHAPE_LABELS,
+  STYLE_IDS, STYLE_NAMES, mixHex, type GapSide, type LeakSide, type LightMode, type OverlayId, type WallpaperState,
 } from '../../shared/state';
 import { api } from '../api';
 import { useStore } from '../store';
@@ -123,6 +123,25 @@ function StyleTab() {
               step={1}
               onChange={(v) => update((s) => ({ ...s, layout: { ...s.layout, layers: v } }), 'layout-layers')}
             />
+          )}
+          {state.style === 'ribbons' && (
+            <>
+              <Slider
+                label="Spacing"
+                value={state.layout.gap}
+                min={0}
+                max={1}
+                step={0.01}
+                format={pct}
+                onChange={(v) => update((s) => ({ ...s, layout: { ...s.layout, gap: v } }), 'layout-gap')}
+              />
+              <Segmented
+                label="Spacing side"
+                value={state.layout.gapSide}
+                onChange={(v) => update((s) => ({ ...s, layout: { ...s.layout, gapSide: v } }))}
+                options={GAP_SIDES.map((side) => ({ value: side, label: GAP_SIDE_NAMES[side], disabled: state.layout.gap === 0 }))}
+              />
+            </>
           )}
         </Section>
       )}
@@ -385,6 +404,7 @@ function LightTab() {
 }
 
 const SIDE_NAMES: Record<LeakSide, string> = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
+const GAP_SIDE_NAMES: Record<GapSide, string> = { even: 'Even', left: 'Wider left', right: 'Wider right' };
 
 function FinishTab() {
   const { state, update } = useStore();

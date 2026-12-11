@@ -166,3 +166,11 @@ describe('library file', () => {
     expect(lib.entries[0].favorite).toBe(true);
   });
 });
+
+describe('ribbon spacing', () => {
+  it('clamps gap and validates the side', () => {
+    const s = normalizeState({ ...DEFAULT_STATE, layout: { ...DEFAULT_STATE.layout, gap: 3, gapSide: 'up' as never } });
+    expect(s.layout.gap).toBe(1);
+    expect(s.layout.gapSide).toBe('even');
+  });
+});

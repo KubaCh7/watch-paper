@@ -56,6 +56,10 @@ export const LAYER_STYLES: readonly StyleId[] = ['aurora', 'dunes', 'orbit', 'pr
 
 export const LIGHT_MODES = ['bloom', 'spot', 'rim'] as const;
 export type LightMode = (typeof LIGHT_MODES)[number];
+/** Where the gaps between ribbons open wider. */
+export const GAP_SIDES = ['even', 'left', 'right'] as const;
+export type GapSide = (typeof GAP_SIDES)[number];
+
 export const LEAK_SIDES = ['left', 'right', 'top', 'bottom'] as const;
 export type LeakSide = (typeof LEAK_SIDES)[number];
 
@@ -89,6 +93,8 @@ export interface WallpaperState {
     flipY: boolean;
     layers: number; // 2..9, detail: sheets, bands, rings, petal rows
     overlay: OverlayId;
+    gap: number; // 0..1, space between ribbons
+    gapSide: GapSide; // which side the gaps widen towards
   };
   light: {
     angle: number; // degrees 0..360, direction the shading light comes from
@@ -134,7 +140,7 @@ export const DEFAULT_STATE: WallpaperState = {
   palette: 'glacier',
   customColors: ['#0b1d2a', '#2f8f9d', '#f2e9d8'],
   shape: { a: 0.5, b: 0.5 },
-  layout: { scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false, layers: 5, overlay: 'time-top' },
+  layout: { scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false, layers: 5, overlay: 'time-top', gap: 0.15, gapSide: 'even' },
   light: {
     angle: 135, strength: 0.5, contrast: 0.5, gloss: 0.3, glow: 0.2,
     source: { on: false, mode: 'bloom', intensity: 0.5, spread: 0.5, color: '#ffffff', warmth: 0.5, x: 0.7, y: 0.25 },
@@ -190,6 +196,8 @@ export function normalizeState(input: unknown): WallpaperState {
       flipY: bool(layout.flipY),
       layers: Math.round(clamp(layout.layers, 2, 9, d.layout.layers)),
       overlay: oneOf(layout.overlay, OVERLAY_IDS, d.layout.overlay),
+      gap: clamp(layout.gap, 0, 1, d.layout.gap),
+      gapSide: oneOf(layout.gapSide, GAP_SIDES, d.layout.gapSide),
     },
     light: {
       angle: clamp(light.angle, 0, 360, d.light.angle),
@@ -288,6 +296,7 @@ export function shuffleState(s: WallpaperState, random: () => number = Math.rand
       ...s.layout,
       scale: r(0.8, 1.6), offsetX: r(-0.3, 0.3), offsetY: r(-0.3, 0.3), rotation: Math.round(r(-45, 45, 0)),
       flipX: random() < 0.5, flipY: false, layers: 3 + Math.floor(random() * 5),
+      gap: r(0, 0.5), gapSide: GAP_SIDES[Math.floor(random() * GAP_SIDES.length)],
     },
     light: {
       angle: Math.round(r(0, 360, 0)), strength: r(0.3, 0.8), contrast: r(0.4, 0.7), gloss: r(0.1, 0.7), glow: r(0, 0.5),

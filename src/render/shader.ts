@@ -38,6 +38,8 @@ uniform float uImageAspect;
 uniform float uShapeA;
 uniform float uShapeB;
 uniform float uLayers;
+uniform float uGap;
+uniform float uGapSide;
 uniform vec2 uFlip;
 uniform float uGlow;
 uniform float uSrcOn;
@@ -433,11 +435,21 @@ float ribbons(vec2 p) {
   float gw = mix(0.016, 0.008, uSharp) * (0.3 + 2.4 * gr * gr);
   float dLo = y - lo;
   float dHi = hi - y;
+  // User spacing: an open dark slot at every inner seam, optionally fanning wider to one side.
+  float fan = uGapSide < 0.5 ? 1.0 : clamp(1.0 + 2.2 * (uGapSide < 1.5 ? -p.x : p.x), 0.0, 3.0);
+  float g = uGap * 0.45 * w * fan * (0.75 + 0.5 * hash12(vec2(id, uSeed + 19.0)));
+  float gLo = id > 0.0 ? g * 0.5 : 0.0;
+  float gHi = id < n - 1.0 ? g * 0.5 : 0.0;
+  dLo -= gLo;
+  dHi -= gHi;
+  float solid = smoothstep(-aa, aa, dLo) * smoothstep(-aa, aa, dHi);
   float crease = smoothstep(0.0, gw, dLo) * smoothstep(0.0, gw * 0.5, dHi);
   float edge = exp(-dHi * mix(160.0, 420.0, uSharp)) * step(0.4, hash12(vec2(id, uSeed + 7.0)));
   float base = 0.085;
   float t = base + lit * lvl * outer * across * (0.58 + 0.22 * streak) + edge * (0.05 + 0.25 * lit * streak);
   t *= mix(0.4, 1.0, crease);
+  float slot = bg + 0.025 * exp(-max(-min(dLo, dHi), 0.0) * 40.0);
+  t = mix(slot, t, solid);
   return clamp(mix(bg + shadow, t, inside), 0.0, 1.0);
 }
 
